@@ -31,6 +31,7 @@ fn parse_input(input: &str) -> Input {
 fn solve(input: &[(Output, Output)]) -> usize {
     input.iter().fold(1, |acc, (id, _)| acc * *id)
 }
+
 fn part1(input: &Input) -> Output {
     solve(&input[input.len() - 3..])
 }
