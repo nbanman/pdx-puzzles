@@ -74,6 +74,33 @@ fn test1() {
 ";
     let input = parse_input(input);
     assert_eq!(186276, part1(&input));
+}
+
+#[test]
+fn test2() {
+    let input = r"57
+57
+55
+57
+76
+78
+57
+45
+43
+78
+43
+76
+43
+78
+57
+45
+57
+76
+43
+43
+76
+";
+    let input = parse_input(input);
     assert_eq!(193050, part2(&input));
 }
 
