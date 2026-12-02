@@ -1,3 +1,6 @@
+#![feature(cmp_minmax)]
+
+use std::cmp::{min_by_key, minmax_by_key};
 use everybody_codes::utilities::inputs::get_event_inputs_provisional;
 use itertools::Itertools;
 use rustc_hash::FxHashSet;
@@ -78,121 +81,118 @@ fn part2(input: Input) -> usize {
 }
 
 fn sort(comparisons: &mut Vec<Vec<usize>>) -> &Vec<usize> {
-    let verbose = false;
+    let verbose = true;
     let blades: FxHashSet<usize> = comparisons.iter().flatten().copied().collect();
     let blade_count = blades.len();
     let mut i = 0;
     'outer: loop {
-        if i >= comparisons.len() {
+        if i >= comparisons.len() - 1 {
             i = 0;
         }
-        let mut j = if i == 0 {
-            1
-        } else {
-            0
-        };
+        let mut j = i + 1;
+
         while j < comparisons.len() {
-            if i >= comparisons.len() {
-                i = 0;
-                if j == 0 {
-                    j = 1;
-                }
-            }
-            let a: &mut Vec<usize>;
-            let b: &mut Vec<usize>;
-            if i < j {
-                let (left, right) = comparisons.split_at_mut(i + 1);
-                a = &mut left[i];
-                b = &mut right[j - i - 1];
-            } else {
-                let (left, right) = comparisons.split_at_mut(j + 1);
-                a = &mut right[i - j - 1];
-                b = &mut left[j];
-            }
+            let (left, right) = comparisons.split_at_mut(i + 1);
+            let a: &mut Vec<usize> = &mut left[i];
+            let b = &mut right[j - i - 1];
             debug_print!(verbose, "i: {i}, j: {j}, a: {:?}, b: {:?}", a, b);
-            if a == b {
-                println!(", identical!");
-                comparisons.remove(j);
-                continue;
-            }
-            if a.first() == b.last() {
-                b.pop();
-                b.append(a);
-                debug_println!(verbose, ", add a to b: {:?}", b);
-                if b.len() == blade_count {
-                    return b;
+
+            if a.len() >= b.len() {
+                if b.iter().all(|n| a.contains(n)) {
+                    debug_println!(verbose, ", b subsumed by a; deleted");
+                    comparisons.remove(j);
+                    continue;
                 }
-                comparisons.remove(i);
-                continue 'outer;
-            } else if b.first() == a.last() {
-                a.pop();
-                a.append(b);
-                debug_println!(verbose, ", add b to a: {:?}", a);
+            } else {
+                if a.iter().all(|n| b.contains(n)) {
+                    if a.len() == b.len() {
+                        debug_println!(verbose, ", b subsumed by a; deleted");
+                        comparisons.remove(j);
+                        continue;
+                    }
+                    debug_println!(verbose, ", a subsumed by b; deleted");
+                    comparisons.remove(i);
+                    continue 'outer;
+                }
+            }
+
+            // see if b contains a's first, and if so, prepend anything earlier to a
+            let a_front = a[0];
+            if let Some(idx) = b.iter().position(|&n| n == a_front)
+                && idx != 0
+            {
+                debug_print!(verbose, ", prepend b to a: {:?}", b);
+                a.splice(0..0, b[..idx].iter().copied());
                 if a.len() == blade_count {
                     return a;
                 }
-                comparisons.remove(j);
-                continue;
+                if b.iter().all(|n| a.contains(n)) {
+                    debug_println!(verbose, ", b subsumed by a; deleted");
+                    comparisons.remove(j);
+                    continue;
+                }
             }
-            for idx in 0..a.len() - 1 {
-                let l = a[idx];
-                let r = a[idx + 1];
-                if let Some(bl) = b.iter().position(|&n| n == l) 
-                    && let Some(br) = b.iter().position(|&n| n == r)
-                {
-                    // if b is fully expanded version of a, just dump a
-                    if a.len() == 2 {
-                        comparisons.remove(i);
-                        debug_println!(verbose, ", b subsumes a");
-                        if i == comparisons.len() {
-                            i = 0;
-                        }
-                        continue 'outer;
-                    }
-                    if br - bl > 1 {
-                        a.splice(idx + 1..idx + 1, b[bl + 1..br].iter().copied());
-                        debug_println!(verbose, ", expand a to {:?}", a);
-                        if a.len() == blade_count {
-                            return a;
-                        }
-                        if b.len() == 2 {
-                            b.clear();
-                        } else  {
-                            if br != b.len() - 1 {
-                                let c = b[br..].to_vec();
-                                if bl != 0 {
-                                    b.truncate(bl + 1);
-                                    comparisons.push(c);
-                                    continue 'outer;                                        
-                                } else {
-                                    *b = c;
-                                }
-                            } else if bl != 0 {
-                                b.truncate(bl + 1);
-                            }
-                        }
+            // see if b contains a's last, and if so, append anything later to a
+            let a_back = *a.last().unwrap();
+            if let Some(idx) = b.iter().position(|&n| n == a_back)
+                && idx != b.len() - 1
+            {
+                debug_print!(verbose, ", append b to a: {:?}", b);
+                a.extend(b[idx + 1..].iter().copied());
+                if a.len() == blade_count {
+                    return a;
+                }
+                if a.iter().all(|n| b.contains(n)) {
+                    if a.len() == b.len() {
+                        debug_println!(verbose, ", b subsumed by a; deleted");
+                        comparisons.remove(j);
                         continue;
                     }
+                    debug_println!(verbose, ", a subsumed by b; deleted");
+                    comparisons.remove(i);
+                    continue 'outer;
                 }
             }
+
+            // see if a contains b's first, and if so, prepend anything earlier to b
+            let b_front = b[0];
+            if let Some(idx) = a.iter().position(|&n| n == b_front)
+                && idx != 0
+            {
+                debug_print!(verbose, ", prepend a to b: {:?}", a);
+                b.splice(0..0, a[..idx].iter().copied());
+                if b.len() == blade_count {
+                    return b;
+                }
+                if a.iter().all(|n| b.contains(n)) {
+                    debug_println!(verbose, ", a subsumed by b; deleted");
+                    comparisons.remove(i);
+                    continue 'outer;
+                }
+            }
+            // see if a contains b's last, and if so, append anything later to b
+            let b_back = *b.last().unwrap();
+            if let Some(idx) = a.iter().position(|&n| n == b_back)
+                && idx != a.len() - 1
+            {
+                debug_print!(verbose, ", append a to b: {:?}", a);
+                b.extend(a[idx + 1..].iter().copied());
+                if b.len() == blade_count {
+                    return b;
+                }
+                if b.iter().all(|n| a.contains(n)) {
+                    debug_println!(verbose, ", b subsumed by a; deleted");
+                    comparisons.remove(j);
+                    continue;
+                }
+            }
+            j += 1;
             debug_println!(verbose, "");
-            if b.is_empty() {
-                comparisons.remove(j);
-                if j < i {
-                    i -= 1;
-                }
-            } else {
-                j += 1;
-                if i == j {
-                    j += 1;
-                }
-            }
         }
-        i = if i == comparisons.len() - 1 {
-            0
-        } else {
-            i + 1
-        };
+        i += 1;
+        if i == comparisons.len() {
+            i = 0;
+        }
     }
 }
 
