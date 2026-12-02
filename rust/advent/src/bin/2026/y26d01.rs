@@ -37,17 +37,21 @@ fn part2(input: &Input) -> Output {
     input[..3].iter().product()
 }
 
-#[test]
-fn default() {
-    let input = get_input(26, 1).unwrap();
-    let input = parse_input(&input);
-    assert_eq!(165807936, part1(&input));
-    assert_eq!(302342992, part2(&input));
-}
+#[cfg(test)]
+mod tests {
+    use std::sync::LazyLock;
+    use advent::utilities::get_input::get_input;
+    use crate::{parse_input, part1, part2};
 
-#[test]
-fn test1() {
-    let input = r"57
+    #[test]
+    fn default() {
+        let input = get_input(26, 1).unwrap();
+        let input = parse_input(&input);
+        assert_eq!(165807936, part1(&input));
+        assert_eq!(302342992, part2(&input));
+    }
+
+    static EXAMPLE: &str = r"57
 57
 55
 57
@@ -69,38 +73,19 @@ fn test1() {
 43
 76
 ";
-    let input = parse_input(input);
-    assert_eq!(186276, part1(&input));
-}
 
-#[test]
-fn test2() {
-    let input = r"57
-57
-55
-57
-76
-78
-57
-45
-43
-78
-43
-76
-43
-78
-57
-45
-57
-76
-43
-43
-76
-";
-    let input = parse_input(input);
-    assert_eq!(193050, part2(&input));
-}
+    static INPUT: LazyLock<Vec<usize>> = LazyLock::new(|| parse_input(&EXAMPLE));
 
+    #[test]
+    fn test1() {
+        assert_eq!(186276, part1(&INPUT));
+    }
+
+    #[test]
+    fn test2() {
+        assert_eq!(193050, part2(&INPUT));
+    }
+}
 // Input parsed (22μs)
 // 1. 165807936 (4μs)
 // 2. 302342992 (1μs)
