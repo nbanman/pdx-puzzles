@@ -28,14 +28,15 @@ fn parse_input(input: &str) -> Input {
         .collect()
 }
 
+fn solve(input: &[(Output, Output)]) -> usize {
+    input.iter().fold(1, |acc, (id, _)| acc * *id)
+}
 fn part1(input: &Input) -> Output {
-    input[input.len() - 3..].iter().fold(1, |acc, (id, _)| acc * id)
+    solve(&input[input.len() - 3..])
 }
 
 fn part2(input: &Input) -> Output {
-    input[..3]
-        .iter()
-        .fold(1, |acc, (id, _)| acc * id)
+    solve(&input[..3])
 }
 
 #[test]
