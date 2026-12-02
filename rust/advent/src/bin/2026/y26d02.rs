@@ -66,7 +66,7 @@ fn part2(input: &Input) -> Output {
     let mut distance = 6 * colors[0];
     colors[0] = 0;
     while let Some(next) = next(start, &colors) {
-        distance += dist(start, next) + 6 * (colors[next].checked_sub(1).unwrap_or(0));
+        distance += dist(start, next) + 6 * colors[next].saturating_sub(1);
         colors[next] = 0;
         start = next;
     }
@@ -77,8 +77,8 @@ fn part2(input: &Input) -> Output {
 fn default() {
     let input = get_input(26, 2).unwrap();
     let input = parse_input(&input);
-    // assert_eq!(YY, part1(&input));
-    // assert_eq!(YY, part2(&input));
+    assert_eq!(3645, part1(&input));
+    assert_eq!(5887, part2(&input));
 }
 
 #[test]
