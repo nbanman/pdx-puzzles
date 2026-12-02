@@ -6,3 +6,5 @@ pub mod parsing;
 pub mod structs;
 pub mod minmax;
 pub mod collation;
+#[macro_use]
+pub mod verbose;
