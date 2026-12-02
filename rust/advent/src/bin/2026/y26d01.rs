@@ -2,7 +2,7 @@ use advent::utilities::get_input::get_input;
 use itertools::Itertools;
 use utilities::{parsing::get_numbers::ContainsNumbers, structs::stopwatch::{ReportDuration, Stopwatch}};
 
-type Input = Vec<(Output, Output)>;
+type Input = Vec<Output>;
 type Output = usize;
 
 fn main() {
@@ -24,20 +24,17 @@ fn parse_input(input: &str) -> Input {
     ids.into_iter()
         .enumerate()
         .filter(|&(_, n)| n > 0)
-        .sorted_unstable_by_key(|&(_, n)| n)
+        .sorted_unstable_by_key(|&(_id, count)| count)
+        .map(|(id, _count)| id)
         .collect()
 }
 
-fn solve(input: &[(Output, Output)]) -> usize {
-    input.iter().fold(1, |acc, (id, _)| acc * *id)
-}
-
 fn part1(input: &Input) -> Output {
-    solve(&input[input.len() - 3..])
+    input[input.len() - 3..].iter().product()
 }
 
 fn part2(input: &Input) -> Output {
-    solve(&input[..3])
+    input[..3].iter().product()
 }
 
 #[test]
