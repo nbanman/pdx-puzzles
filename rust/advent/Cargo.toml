@@ -1074,3 +1074,7 @@ path = "src/bin/2026/y26d01.rs"
 [[bin]]
 name = "advent-y26d02"
 path = "src/bin/2026/y26d02.rs"
+
+[[bin]]
+name = "advent-y26d03"
+path = "src/bin/2026/y26d03.rs"
