@@ -44,7 +44,7 @@ fn dist(start: usize, end: usize) -> Output {
 
 fn next(start: usize, colors: &[usize; 6]) -> Option<usize> {
     let n = start + colors.len();
-    (1..colors.len())
+    (0..colors.len())
         .map(|i| (n - i) % colors.len())
         .find(|&next| colors[next] != 0)
 }
@@ -63,8 +63,7 @@ fn part2(input: &Input) -> Output {
         colors[*color] += 1;
     }
     let mut start = 0;
-    let mut distance = 6 * colors[0];
-    colors[0] = 0;
+    let mut distance = 0;
     while let Some(next) = next(start, &colors) {
         distance += dist(start, next) + 6 * colors[next].saturating_sub(1);
         colors[next] = 0;
