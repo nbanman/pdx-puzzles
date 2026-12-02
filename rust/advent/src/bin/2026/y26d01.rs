@@ -23,7 +23,7 @@ fn parse_input(input: &str) -> Input {
     }
     ids.into_iter()
         .enumerate()
-        .filter(|&(_, n)| n > 0)
+        .filter(|&(_id, count)| count > 0)
         .sorted_unstable_by_key(|&(_id, count)| count)
         .map(|(id, _count)| id)
         .collect()
