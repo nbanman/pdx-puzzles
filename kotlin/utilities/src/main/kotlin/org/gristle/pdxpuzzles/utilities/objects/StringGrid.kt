@@ -9,6 +9,9 @@ class StringGrid(val string: String) {
     val xIndices = 0 until width
     val yIndices = 0 until height
 
+    operator fun contains(index: Int): Boolean = isValid(index)
+    operator fun contains(pos: Coord): Boolean = pos.x >= 0 && pos.y >= 0 && isValid(pos.asIndex(width + 1))
+
     @SuppressWarnings("WeakerAccess")
     fun isValid(index: Int): Boolean = index in string.indices && (index + 1) % (width + 1) != 0
 

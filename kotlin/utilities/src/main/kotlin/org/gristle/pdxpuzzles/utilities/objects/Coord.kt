@@ -167,6 +167,10 @@ data class Coord(val x: Int, val y: Int) : Comparable<Coord> {
         Nsew.WEST -> west(distance, size)
     }
 
+    fun clockwise(): Coord = Coord(-this.y, this.x)
+    fun counterClockwise(): Coord = Coord(this.y, -this.x)
+
+
     infix fun <T> isWithin(grid: Grid<T>): Boolean = grid.validCoord(this)
 
     override fun compareTo(other: Coord) = manhattanDistance() - other.manhattanDistance()
