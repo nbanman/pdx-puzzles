@@ -31,6 +31,17 @@ impl<T, const N: usize> Index<Coord<usize, N>> for Grid<T, N> {
     }
 }
 
+impl<T, const N: usize> Index<[usize; N]> for Grid<T, N> {
+    type Output = T;
+
+    fn index(&self, index: [usize; N]) -> &Self::Output {
+        let index = index
+            .as_usize(self)
+            .expect("array with N number of usize should always be valid");
+        &self.data[index]
+    }
+}
+
 impl<T, const N: usize> IndexMut<usize> for Grid<T, N> {
     fn index_mut(&mut self, index: usize) -> &mut Self::Output {
         &mut self.data[index]
