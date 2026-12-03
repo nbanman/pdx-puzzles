@@ -30,11 +30,11 @@ fn parse_input(input: &str) -> Input {
 }
 
 fn part1(input: &Input) -> Output {
-    input[input.len() - 3..].iter().product()
+    input.iter().rev().take(3).product()
 }
 
 fn part2(input: &Input) -> Output {
-    input[..3].iter().product()
+    input.iter().take(3).product()
 }
 
 #[cfg(test)]
