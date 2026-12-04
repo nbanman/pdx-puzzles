@@ -17,13 +17,13 @@ fn main() {
 fn min_instructions(barcode: &[u8]) -> usize {
     (1..barcode.len()).find(|&i| {
         for idx in 0..i {
-            let mut b: Option<u8> = None; 
+            let mut b = b'?';
             for &color in barcode[idx..].iter().step_by(i) {
                 if color != b'?' {
                     match b {
-                        None => { b = Some(color); },
-                        Some(pre) if pre != color => { return false; },
-                        Some(_) => {},
+                        b'?' => { b = color; },
+                        pre if pre != color => { return false; },
+                        _ => {},
                     }
                 }
             }
