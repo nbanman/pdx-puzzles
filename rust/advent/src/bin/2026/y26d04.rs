@@ -19,12 +19,10 @@ fn min_instructions(barcode: &[u8]) -> usize {
         for idx in 0..i {
             let mut b: Option<u8> = None; 
             for &color in barcode[idx..].iter().step_by(i) {
-                if color != b'?' {
-                    match b {
-                        None => { b = Some(color); },
-                        Some(pre) if pre != color => { return false; },
-                        Some(_) => {},
-                    }
+                match b {
+                    None => { b = Some(color); },
+                    Some(pre) if pre != color => { return false; },
+                    Some(_) => {},
                 }
             }
         }
