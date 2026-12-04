@@ -6,14 +6,14 @@ class Y26D04(private val input: String) : Day {
     fun minInstructions(barcode: String): Int = (1 until barcode.length)
         .firstOrNull { i ->
             for (idx in 0 until i) {
-                var b = '?'
+                var firstColor = '?'
                 for (colorIdx in (idx until barcode.length) step i) {
                     val color = barcode[colorIdx]
                     if (color != '?') {
-                        when (b) {
-                            '?' -> b = color
-                            color -> {}
-                            else -> return@firstOrNull false
+                        if (firstColor == '?') {
+                            firstColor = color
+                        } else if (color != firstColor) {
+                            return@firstOrNull false
                         }
                     }
                 }
@@ -22,7 +22,7 @@ class Y26D04(private val input: String) : Day {
         }
         ?: barcode.length
 
-    override fun part1() = input.lines().map { minInstructions(it) }.onEach { print("$it, ") }.sum()
+    override fun part1() = input.lines().sumOf { minInstructions(it) }
 
     override fun part2() = minInstructions(input.replace("\n", ""))
 }
