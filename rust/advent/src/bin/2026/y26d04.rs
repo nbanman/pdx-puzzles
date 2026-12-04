@@ -8,7 +8,6 @@ fn main() {
     let input = get_input(26, 4).unwrap();
     let mut stopwatch = Stopwatch::new();
     stopwatch.start();
-    println!("Input parsed ({})", stopwatch.lap().report());
     println!("1. {} ({})", part1(&input), stopwatch.lap().report());
     println!("2. {} ({})", part2(&input), stopwatch.lap().report());
     println!("Total: {}", stopwatch.stop().report());
@@ -81,7 +80,6 @@ b?g??
     assert_eq!(16, part2(input));
 }
 
-// Input parsed (210ns)
 // 1. 8027 (128μs)
 // 2. 1696 (129μs)
 // Total: 260μs
