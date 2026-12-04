@@ -14,7 +14,8 @@ fn main() {
     println!("Total: {}", stopwatch.stop().report());
 }
 
-fn min_instructions(barcode: &[u8]) -> usize {
+fn min_instructions(barcode: Input) -> usize {
+    let barcode = barcode.as_bytes();
     (1..barcode.len()).find(|&i| {
         for idx in 0..i {
             let mut b = b'?';
@@ -34,11 +35,11 @@ fn min_instructions(barcode: &[u8]) -> usize {
 }
 
 fn part1(input: Input) -> Output {
-    input.lines().map(|barcode| min_instructions(barcode.as_bytes())).sum()
+    input.lines().map(|barcode| min_instructions(barcode)).sum()
 }
 
 fn part2(input: Input) -> Output {
-    min_instructions(input.replace("\n", "").as_bytes())
+    min_instructions(&input.replace("\n", ""))
 }
 
 #[test]
