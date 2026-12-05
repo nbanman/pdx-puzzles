@@ -22,7 +22,7 @@ class Y26D04(private val input: String) : Day {
 
 fun main() = Day.runDay(Y26D04::class)
 
-//    Class creation: 1ms
-//    Part 1: 8027 (6ms)
-//    Part 2: 1696 (3ms)
-//    Total time: 11ms
+//    Class creation: 8ms
+//    Part 1: 8027 (11ms)
+//    Part 2: 1696 (5ms)
+//    Total time: 26ms
