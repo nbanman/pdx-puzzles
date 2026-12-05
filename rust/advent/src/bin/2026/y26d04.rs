@@ -17,13 +17,13 @@ fn min_instructions(barcode: Input) -> usize {
     let barcode = barcode.as_bytes();
     (1..barcode.len()).find(|&i| {
         for idx in 0..i {
-            let mut first_color = b'?';
+            let mut first_color: Option<u8> = None;
             for &color in barcode[idx..].iter().step_by(i) {
                 if color != b'?' { // ignore '?'s.
-                    if first_color == b'?' {
+                    if first_color == None {
                         // if first_color is unset, set it!
-                        first_color = color;
-                    } else if color != first_color {
+                        first_color = Some(color);
+                    } else if first_color != Some(color) {
                         return false;
                     }
                 }
