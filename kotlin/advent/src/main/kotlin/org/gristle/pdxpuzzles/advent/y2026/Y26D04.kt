@@ -3,22 +3,15 @@ package org.gristle.pdxpuzzles.advent.y2026
 import org.gristle.pdxpuzzles.advent.utilities.Day
 
 class Y26D04(private val input: String) : Day {
+    @OptIn(ExperimentalStdlibApi::class)
     fun minInstructions(barcode: String): Int = (1 until barcode.length)
-        .firstOrNull { i ->
-            for (idx in 0 until i) {
-                var firstColor = '?'
-                for (colorIdx in (idx until barcode.length) step i) {
-                    val color = barcode[colorIdx]
-                    if (color != '?') {
-                        if (firstColor == '?') {
-                            firstColor = color
-                        } else if (color != firstColor) {
-                            return@firstOrNull false
-                        }
-                    }
-                }
+        .firstOrNull { instructionLength ->
+            (0..< instructionLength).all { column ->
+                (column..<barcode.length step instructionLength)
+                    .asSequence()
+                    .mapNotNull { idx -> barcode[idx].takeUnless('?'::equals) }
+                    .allEqual()
             }
-            true
         }
         ?: barcode.length
 
