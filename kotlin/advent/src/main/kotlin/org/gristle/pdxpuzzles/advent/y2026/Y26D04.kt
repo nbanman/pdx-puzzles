@@ -14,7 +14,7 @@ class Y26D04(private val input: String) : Day {
         }
         ?: barcode.length
 
-    override fun part1() = input.lines().sumOf { minInstructions(it) }
+    override fun part1() = input.lines().sumOf(::minInstructions)
 
     override fun part2() = minInstructions(input.replace("\n", ""))
 }
