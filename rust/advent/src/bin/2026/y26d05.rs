@@ -104,8 +104,8 @@ fn solve(buttons: &Input, limit: Option<usize>) -> Output {
     // to do conditional breaks at each depth threshold. In this case,
     // part 1 only allows three button presses, so we need to abort after
     // that.
-    let mut next: Vec<usize> = Vec::with_capacity(50);
-    let mut todo: Vec<usize> = Vec::with_capacity(50);
+    let mut next: Vec<usize> = Vec::with_capacity(3000);
+    let mut todo: Vec<usize> = Vec::with_capacity(3000);
     todo.push(0);
     let mut depth = 0;
     while Some(depth) != limit && !todo.is_empty() {
@@ -154,7 +154,7 @@ fn test2() {
     assert_eq!(35332647, part2(&input));
 }
 
-// Input parsed (1μs)
+// Input parsed (780ns)
 // 1. 22743 (17μs)
-// 2. 42939414 (264μs)
-// Total: 285μs
+// 2. 42939414 (245μs)
+// Total: 265μs
