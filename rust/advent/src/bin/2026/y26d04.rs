@@ -15,10 +15,10 @@ fn main() {
 
 fn min_instructions(barcode: Input) -> usize {
     let barcode = barcode.as_bytes();
-    (1..barcode.len()).find(|&i| {
-        for idx in 0..i {
+    (1..barcode.len()).find(|&instruction_length| {
+        for column in 0..instruction_length {
             let mut first_color: Option<u8> = None;
-            for &color in barcode[idx..].iter().step_by(i) {
+            for &color in barcode[column..].iter().step_by(instruction_length) {
                 if color != b'?' { // ignore '?'s.
                     if first_color == None {
                         // if first_color is unset, set it!
