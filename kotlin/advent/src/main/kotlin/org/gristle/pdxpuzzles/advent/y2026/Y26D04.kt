@@ -8,7 +8,6 @@ class Y26D04(private val input: String) : Day {
         .firstOrNull { instructionLength ->
             (0..< instructionLength).all { column ->
                 (column..<barcode.length step instructionLength)
-                    .asSequence()
                     .mapNotNull { idx -> barcode[idx].takeUnless('?'::equals) }
                     .allEqual()
             }
