@@ -1,5 +1,4 @@
 use advent::utilities::get_input::get_input;
-use rustc_hash::FxHashSet;
 use utilities::structs::stopwatch::{ReportDuration, Stopwatch};
 
 type Input = Vec<Button>;
@@ -52,7 +51,7 @@ impl Button {
             Button::Mul(d) => value * d,
             Button::Div(d) => value / d,
             Button::Replace(from, to) => Self::replace(value, from, to),
-            Button::Oct => usize::from_str_radix(&format!("{value:o}"), 10).unwrap(),
+            Button::Oct => Self::octal(value),
             Button::Bksp => value / 10,
         }
     }
@@ -76,6 +75,18 @@ impl Button {
             replaced
         }
     }
+
+    fn octal(value: usize) -> usize {
+        let mut value = value;
+        let mut octal = 0;
+        let mut place = 1;
+        while value != 0 {
+            octal += place * (value % 8);
+            place *= 10;
+            value /= 8;
+        }
+        octal
+    }
 }
 
 fn parse_input(input: &str) -> Input {
@@ -83,28 +94,34 @@ fn parse_input(input: &str) -> Input {
 }
 
 fn solve(buttons: &Input, limit: Option<usize>) -> Output {
-    let mut display_values: FxHashSet<usize> = FxHashSet::default();
-    let mut recent_values: FxHashSet<usize> = FxHashSet::default();
-    recent_values.insert(0);
-    let mut pass = 0;
-    loop {
-        let values: Vec<usize> = recent_values.iter().copied().collect();
-        display_values.extend(recent_values.drain());
-        for &value in values.iter() {
+    // track previous values with a boolean array for max speed
+    let mut visited = [false; 10_000];
+    visited[0] = true;
+
+    // An old maneatingape trick for doing bfs while tracking depth:
+    // make two vecs, drain one while putting new values in the other.
+    // When exhausted, swap the two vecs, and start over. That allows you
+    // to do conditional breaks at each depth threshold. In this case,
+    // part 1 only allows three button presses, so we need to abort after
+    // that.
+    let mut next: Vec<usize> = Vec::with_capacity(50);
+    let mut todo: Vec<usize> = Vec::with_capacity(50);
+    todo.push(0);
+    let mut depth = 0;
+    while Some(depth) != limit && !todo.is_empty() {
+        for value in todo.drain(..) {
             for button in buttons {
                 let new_value = button.operate(value);
-                if new_value < 10_000 && !display_values.contains(&new_value) {
-                    recent_values.insert(new_value);
+                if new_value < 10_000 && !visited[new_value] {
+                    visited[new_value] = true;
+                    next.push(new_value);
                 }
-            }           
+            }
         }
-        pass += 1;
-        if Some(pass) == limit || recent_values.is_empty() {
-            break;
-        }
+        depth += 1;
+        std::mem::swap(&mut next, &mut todo);
     }
-    display_values.extend(recent_values.drain());
-    display_values.iter().sum()
+    visited.iter().enumerate().filter(|&(_, &on)| on).map(|(i, _)| i).sum()
 }
 
 fn part1(buttons: &Input) -> Output {
@@ -137,7 +154,7 @@ fn test2() {
     assert_eq!(35332647, part2(&input));
 }
 
-// Input parsed (910ns)
+// Input parsed (1μs)
 // 1. 22743 (17μs)
-// 2. 42939414 (1.026ms)
-// Total: 1.047ms
+// 2. 42939414 (264μs)
+// Total: 285μs
