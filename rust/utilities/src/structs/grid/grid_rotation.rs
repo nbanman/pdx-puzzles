@@ -1,11 +1,13 @@
 use super::Grid;
 
+#[derive(Copy, Clone)]
 pub enum GridRotation {
     Left,
     Right,
     OneEighty,
     FlipX,
     FlipY,
+    None,
 }
 
 impl<T: Clone> Grid<T, 2> {
@@ -49,6 +51,9 @@ impl<T: Clone> Grid<T, 2> {
                         rotated.push(self.data[y * width + x].clone());
                     }
                 }
+            }
+            GridRotation::None => {
+                rotated = self.data.clone();
             }
         }
 
