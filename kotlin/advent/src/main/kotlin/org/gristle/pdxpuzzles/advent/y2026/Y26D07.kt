@@ -3,76 +3,86 @@ package org.gristle.pdxpuzzles.advent.y2026
 import org.gristle.pdxpuzzles.advent.utilities.Day
 import org.gristle.pdxpuzzles.utilities.objects.Coord
 
-class Y26D07(val input: String) : Day {
-    sealed interface Location {
-        fun getPos(locations: Map<String, Location>, verbose: String? = null): Coord
+class Y26D07(input: String) : Day {
 
-        class Pos(val pos: Coord) : Location {
-            override fun getPos(locations: Map<String, Location>, verbose: String?): Coord {
-                verbose?.let { println("$it: $pos") }
-                return pos
-            }
-        }
-        class Offset(val offset: Coord, val location: String) : Location {
-            override fun getPos(locations: Map<String, Location>, verbose: String?): Coord {
-                val downstream = if (verbose == null) {
-                    null
-                } else {
-                    location
-                }
-                val pos = locations.getValue(location).getPos(locations, downstream) + offset
-                verbose?.let { println("$it: $pos") }
-                return pos
-            }
-        }
-        class Between(val a: String, val b: String) : Location {
-            override fun getPos(locations: Map<String, Location>, verbose: String?): Coord {
-                val aDownstream = if (verbose == null) null else a
-                val bDownstream = if (verbose == null) null else b
-                val aPos = locations.getValue(a).getPos(locations, aDownstream)
-                val bPos = locations.getValue(b).getPos(locations, bDownstream)
-                val pos = (aPos + bPos) / 2
-                verbose?.let { println("$it: $pos") }
-                return pos
+    sealed interface Equation {
+        class Offset(val offset: Coord, val id: String) : Equation
+        class Between(val a: String, val c: String) : Equation
+        class Extend(val start: String, val crux: String) : Equation
+
+        fun getPosOrNull(locations: Map<String, Coord>): Coord? {
+            return when (this) {
+                is Offset -> locations[id]?.plus(offset)
+                is Between -> locations[a]?.plusOrNull(locations[c])?.div(2)
+                is Extend -> locations[crux]
+                    ?.times(2)
+                    ?.minusOrNull(locations[start])
             }
         }
 
         companion object {
-            fun from(s: String): Pair<String, Location> {
-                val split = s.split(' ', ',')
-                val id = split[0]
-                return if (split.size == 5) {
-                    id to Pos(Coord(split[3].toInt(), split[4].toInt()))
-                } else if (split[2] == "between") {
-                    id to Between(split[3], split[5])
-                } else {
-                    id to Offset(Coord(split[2].toInt(), split[3].toInt()), split[5])
-                }
-            }
+            private fun Coord.plusOrNull(other: Coord?): Coord? = other?.plus(this)
+            private fun Coord.minusOrNull(other: Coord?): Coord? = other?.let { this - it }
         }
     }
 
-    private val locations = input.lines().associate(Location::from)
+    fun parse(input: String): Map<String, Coord> {
+        val locations = mutableMapOf<String, Coord>()
+        val equations = mutableMapOf<String, MutableList<Equation>>()
+        val observers = mutableMapOf<String, MutableList<Equation>>()
 
-    override fun part1(): String = locations
-        .getValue("SHOVEL")
-        .getPos(locations)
-        .let { (x, y) ->
-            "$x,$y"
+        for (line in input.lines()) {
+            val s = line.split(' ', ',')
+            val id = s[0]
+            if (s.size == 5) {
+                locations[id] = Coord(s[3].toInt(), s[4].toInt())
+            } else if (s[2] == "between") {
+                val a = s[3]
+                val c = s[5]
+
+                val between = Equation.Between(a, c)
+                equations.getOrPut(id) { mutableListOf() }.add(between)
+                observers.getOrPut(a) { mutableListOf() }.add(between)
+                observers.getOrPut(c) { mutableListOf() }.add(between)
+
+                val extendA = Equation.Extend(c, id)
+                equations.getOrPut(a) { mutableListOf() }.add(extendA)
+                observers.getOrPut(id) { mutableListOf() }.add(extendA)
+                observers.getOrPut(c) { mutableListOf() }.add(extendA)
+
+                val extendC = Equation.Extend(a, id)
+                equations.getOrPut(c) { mutableListOf() }.add(extendC)
+                observers.getOrPut(id) { mutableListOf() }.add(extendC)
+                observers.getOrPut(a) { mutableListOf() }.add(extendC)
+            } else {
+                val offset = Coord(s[2].toInt(), s[3].toInt())
+                val other = s[5]
+
+                val offsetId = Equation.Offset(offset, other)
+                equations.getOrPut(id) { mutableListOf() }.add(offsetId)
+                observers.getOrPut(other) { mutableListOf() }.add(offsetId)
+
+                val offsetOther = Equation.Offset(-offset, id)
+                equations.getOrPut(other) { mutableListOf() }.add(offsetOther)
+                observers.getOrPut(id) { mutableListOf() }.add(offsetOther)
+            }
         }
-    // things I may need:
-    // one: be able to create a location not from a definition line, but by
-    // reference.
-    // two: some kind of multipass where I don't need to solve everything in one go
-    // three: inverted operations. ie, if I have midpoint and another point, calculate the other end,
-    // if i have offset and pos C is 3,2 from D is same as D is -3,-2 from C
-    // looks like some locations are defined 2-3 times
-    override fun part2() = locations
-        .getValue("X")
-        .getPos(locations)
-        .let { (x, y) ->
-            "$x,$y"
-        }
+
+        do {
+            var changed = false
+            for (equationId in equations.keys.toList()) {
+                for (equation in equations[equationId] ?: emptyList<Equation>()) {
+                    equation.getPosOrNull(locations)
+                }
+            }
+        } while (changed)
+        return locations
+    }
+
+    val locations = parse(input)
+
+    override fun part1(): String = locations.getValue("SHOVEL").let { (x, y) -> "$x,$y" }
+    override fun part2(): String = locations.getValue("X").let { (x, y) -> "$x,$y" }
 }
 
 fun main() = Day.runDay(Y26D07::class)
