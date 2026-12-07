@@ -77,7 +77,7 @@ class Y26D06(input: String) : Day {
 
     override fun part2(): String {
         val width = sqrt(wires.size.toFloat()).toInt()
-        var wires = wires.toGrid(width)
+        val wires = wires.toGrid(width)
         val id1 = Coord(47, 30)
         val id2 = Coord(29, 59)
         val id3 = Coord (56, 35)
@@ -86,7 +86,7 @@ class Y26D06(input: String) : Day {
         val oneTwo = id2 - id1
         val oneThree = id3 - id1
 
-        val rotations = arrayOf(
+        val rotations: Array<(Grid<Int>) -> Grid<Int>> = arrayOf(
             Grid<Int>::rotate90,
             Grid<Int>::rotate90,
             Grid<Int>::rotate90,
@@ -112,14 +112,10 @@ class Y26D06(input: String) : Day {
             null
         }
 
-        val ans = pos2026(wires)
-        if (ans != null) return "${ans.x},${ans.y}"
-        for (rotation in rotations) {
-            wires = rotation(wires)
-            (val x, val y) = pos2026(wires) ?: continue
-            return "$x,$y"
-        }
-        error("Unreachable")
+        return rotations
+            .runningFold(wires) { acc, rotate -> rotate(acc) }
+            .firstNotNullOf { wires -> pos2026(wires) }
+            .let { (x, y) -> "$x,$y" }
     }
 }
 
