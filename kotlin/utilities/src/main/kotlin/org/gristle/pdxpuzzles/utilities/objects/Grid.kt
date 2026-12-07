@@ -25,6 +25,8 @@ interface Grid<out E> : List<E> {
 
     fun lastCoordOfElement(e: @UnsafeVariance E): Coord
 
+    fun coordOfElementOrNull(e: @UnsafeVariance E): Coord?
+
     fun lastCoord(): Coord
 
     fun coords(): List<Coord>
@@ -144,6 +146,15 @@ class ArrayGrid<E> private constructor(
     override fun coordOfElement(e: @UnsafeVariance E): Coord = coordOf(indexOf(e))
 
     override fun lastCoordOfElement(e: @UnsafeVariance E): Coord = coordOf(lastIndexOf(e))
+
+    override fun coordOfElementOrNull(e: E): Coord? {
+        val index = indexOf(e)
+        return if (index == -1) {
+            null
+        } else {
+            coordOf(index)
+        }
+    }
 
     override fun lastCoord(): Coord = coordOf(lastIndex)
 
