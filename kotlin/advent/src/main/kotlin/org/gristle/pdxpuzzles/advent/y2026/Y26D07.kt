@@ -20,6 +20,18 @@ class Y26D07(input: String) : Day {
             }
         }
 
+        fun asString(locations: Map<String, Coord>) = when (this) {
+            is Offset -> {
+                "O: $id - ${offset.unaryMinus()}"
+            }
+            is Between -> "Between"
+            is Extend -> {
+                val bree = locations[crux]?.let { (it * 2).toString() } ?: "2 * $crux"
+                val offset = locations[start]?.let { it.toString() } ?: start
+                "E: $bree - $offset"
+            }
+        }
+
         companion object {
             private fun Coord.plusOrNull(other: Coord?): Coord? = other?.plus(this)
             private fun Coord.minusOrNull(other: Coord?): Coord? = other?.let { this - it }
@@ -29,7 +41,7 @@ class Y26D07(input: String) : Day {
     fun parse(input: String): Map<String, Coord> {
         val locations = mutableMapOf<String, Coord>()
         val equations = mutableMapOf<String, MutableList<Equation>>()
-        val observers = mutableMapOf<String, MutableList<Equation>>()
+        val offsets = mutableMapOf<Coord, Pair<String, String>>()
 
         for (line in input.lines()) {
             val s = line.split(' ', ',')
@@ -42,40 +54,52 @@ class Y26D07(input: String) : Day {
 
                 val between = Equation.Between(a, c)
                 equations.getOrPut(id) { mutableListOf() }.add(between)
-                observers.getOrPut(a) { mutableListOf() }.add(between)
-                observers.getOrPut(c) { mutableListOf() }.add(between)
 
                 val extendA = Equation.Extend(c, id)
                 equations.getOrPut(a) { mutableListOf() }.add(extendA)
-                observers.getOrPut(id) { mutableListOf() }.add(extendA)
-                observers.getOrPut(c) { mutableListOf() }.add(extendA)
 
                 val extendC = Equation.Extend(a, id)
                 equations.getOrPut(c) { mutableListOf() }.add(extendC)
-                observers.getOrPut(id) { mutableListOf() }.add(extendC)
-                observers.getOrPut(a) { mutableListOf() }.add(extendC)
             } else {
                 val offset = Coord(s[2].toInt(), s[3].toInt())
+                offsets.add(offset)
                 val other = s[5]
 
                 val offsetId = Equation.Offset(offset, other)
                 equations.getOrPut(id) { mutableListOf() }.add(offsetId)
-                observers.getOrPut(other) { mutableListOf() }.add(offsetId)
 
                 val offsetOther = Equation.Offset(-offset, id)
                 equations.getOrPut(other) { mutableListOf() }.add(offsetOther)
-                observers.getOrPut(id) { mutableListOf() }.add(offsetOther)
             }
         }
+
+        for (overlappingId in locations.keys.intersect(equations.keys)) {
+            equations.remove(overlappingId)
+        }
+
+        val test = equations
+            .values
+            .filter { it.count { it is Equation.Offset } > 1 }
+            .map { list ->
+                list
+                    .filterIsInstance<Equation.Offset>()
+                    .map { it.asString(locations) }
+            }.filter { it.size > 1 }
 
         do {
             var changed = false
             for (equationId in equations.keys.toList()) {
-                for (equation in equations[equationId] ?: emptyList<Equation>()) {
-                    equation.getPosOrNull(locations)
+                 for (equation in equations[equationId] ?: emptyList<Equation>()) {
+                    equation.getPosOrNull(locations)?.let { pos ->
+                        locations[equationId] = pos
+                        equations.remove(equationId)
+                        changed = true
+                        break
+                    }
                 }
             }
         } while (changed)
+
         return locations
     }
 
@@ -84,6 +108,19 @@ class Y26D07(input: String) : Day {
     override fun part1(): String = locations.getValue("SHOVEL").let { (x, y) -> "$x,$y" }
     override fun part2(): String = locations.getValue("X").let { (x, y) -> "$x,$y" }
 }
+// three scenarios:
+// 1. a = b + o, c = b + o => a = c
+// 2. a = b + o, a = d + o => b = d
+// 3. a = b + o, a = c + o2 => b = c + o2 - o1, c = b + o1 - o2
+
+// Scenario 3
+// A is +2,+1 from C -> A = C + (2, 1)
+// A is -2,-2 from D -> A = D + (-2, -2)
+// If A is (3, 3), C is (1, 2) and D is (5, 5)
+// C = D + (-2, -2) - (2, 1) -> (1, 2) = (5, 5) + (-4, -3) check
+// D = C + (2, 1) - (-2, -2) -> (5, 5) = (1, 2) + (4, 3) check
+
+// so I want a way to collapse different strings to mean the same thing, once equality is made
 
 fun main() = Day.runDay(Y26D07::class)
 
