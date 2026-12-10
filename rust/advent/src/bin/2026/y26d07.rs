@@ -1,6 +1,7 @@
 use std::array::from_fn;
 use std::collections::HashMap;
 use std::iter::successors;
+use itertools::Itertools;
 use rustc_hash::{FxBuildHasher, FxHashMap};
 use advent::utilities::get_input::get_input;
 use utilities::math::formulae::gcd;
@@ -25,11 +26,7 @@ impl Bitset {
         let mask = 1 << (offset % 64);
 
         // if we want to make true, use or, if we want to make false, use !and
-        if bit {
-            *word |= mask;
-        } else {
-            *word &= !mask;
-        }
+        if bit { *word |= mask; } else { *word &= !mask; }
     }
 
     fn union(self, other: Self) -> Self {
@@ -45,13 +42,8 @@ impl Bitset {
                 successors(Some(word), |w| Some(w >> 1))
                     .take_while(|&word| word != 0)
                     .enumerate()
-                    .filter_map(move |(index, word)| {
-                        if word & 1 == 1 {
-                            Some(64 * word_index + index)
-                        } else {
-                            None
-                        }
-                    })
+                    .filter(|(_, word)| word & 1 == 1)
+                    .map(move |(col, _)| word_index * 64 + col)
             })
     }
 }
@@ -68,6 +60,18 @@ fn main() {
 }
 
 fn solve(input: &str) -> Input {
+    // make my own indices
+    let mut indices: FxHashMap<&str, usize> = ["t", "u", "SHOVEL", "X"]
+        .into_iter()
+        .chain(input
+            .split([' ', '\n'])
+            .filter(|s| *s != "SHOVEL" && *s != "X")
+            .filter(|s| s.as_bytes().iter().all(|b| b.is_ascii_uppercase()))
+            .unique())
+        .enumerate()
+        .map(|(v, k)| (k, v))
+        .collect();
+
     // translate strings to usize
     let mut indices: HashMap<&str, usize, _> =
         FxHashMap::with_capacity_and_hasher(1000, FxBuildHasher::default());
@@ -121,6 +125,17 @@ fn solve(input: &str) -> Input {
     // the T and U columns.
     let width = indices.len();
     let height = compact.len();
+
+    let mut test_vars = vec!["t", "u", "SHOVEL", "X"];
+    test_vars.extend(
+        input
+            .split([' ', '\n'])
+            .filter(|s| *s != "SHOVEL" && *s != "X")
+            .filter(|s| s.as_bytes().iter().all(|b| b.is_ascii_uppercase()))
+            .unique()
+    );
+
+    let test_vars = test_vars.into_iter().enumerate().collect::<HashMap<_, _>>();
 
     // indexes for the equations matrix
     let mut cols_to_rows = vec![Bitset::default(); width];
