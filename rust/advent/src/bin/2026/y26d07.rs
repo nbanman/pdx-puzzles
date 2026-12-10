@@ -1,9 +1,14 @@
-use std::array::from_fn;
-use std::collections::HashMap;
-use std::iter::successors;
-use itertools::Itertools;
-use rustc_hash::{FxBuildHasher, FxHashMap};
+// Concept and 95% of implementation by /u/maneatingape. Couldn't figure it out on my own. Never
+// took linear algebra!
+
+// Made my own biterator using standard library functions, and reworked parsing to be one pass
+// instead of two.
+
 use advent::utilities::get_input::get_input;
+use itertools::Itertools;
+use rustc_hash::FxHashMap;
+use std::array::from_fn;
+use std::iter::successors;
 use utilities::math::formulae::gcd;
 use utilities::structs::stopwatch::{ReportDuration, Stopwatch};
 
@@ -60,9 +65,8 @@ fn main() {
 }
 
 fn solve(input: &str) -> Input {
-    let mut tokens = Vec::new();
     // make my own indices
-    let mut my_indices: FxHashMap<&str, usize> = ["t", "u", "SHOVEL", "X"]
+    let indices: FxHashMap<&str, usize> = ["t", "u", "SHOVEL", "X"]
         .into_iter()
         .chain(input
             .split([' ', '\n'])
@@ -73,99 +77,8 @@ fn solve(input: &str) -> Input {
         .map(|(v, k)| (k, v))
         .collect();
 
-    let my_width = my_indices.len();
-    let my_height = input.lines().count();
-
-    // indexes for the equations matrix
-    let mut my_cols_to_rows = vec![Bitset::default(); my_width];
-    let mut my_rows_to_cols = vec![Bitset::default(); my_height];
-
-    let mut my_equations = vec![vec![0; my_width]; my_height];
-
-    for (row, line) in input.lines().enumerate() {
-        tokens.clear();
-        tokens.extend(line.split([' ', ',']));
-
-        let mut populate = |col: usize, value: i32| {
-            my_cols_to_rows[col].set(row, true);
-            my_rows_to_cols[row].set(col, true);
-            my_equations[row][col] = value;
-        };
-
-        match tokens[..] {
-            [x, "is", "at", t, u] => {
-                populate(T, t.parse().unwrap());
-                populate(U, u.parse().unwrap());
-                populate(my_indices[x], 1);
-            },
-            [y, "is", t, u, "from", x] => {
-                populate(T, t.parse().unwrap());
-                populate(U, u.parse().unwrap());
-                populate(my_indices[x], -1);
-                populate(my_indices[y], 1);
-            }
-            [z, "is", "between", x, "and", y] => {
-                populate(my_indices[x], -1);
-                populate(my_indices[y], -1);
-                populate(my_indices[z], 2);
-            }
-            _ => unreachable!()
-        }
-    }
-
-    // translate strings to usize
-    let mut indices: HashMap<&str, usize, _> =
-        FxHashMap::with_capacity_and_hasher(1000, FxBuildHasher::default());
-    indices.extend([("t", T), ("u", U), ("SHOVEL", SHOVEL), ("X", X)]);
-
-    let mut index = |id| {
-        let size = indices.len();
-        *(indices).entry(id).or_insert(size)
-    };
-
-
-
-    // intermediate parse of rows. Can't immediately create matrix because we need the metadata
-    // from processing each row
-    let compact: Vec<_> = input
-        .lines()
-        .map(|line| {
-            tokens.clear();
-            tokens.extend(line.split([' ', ',']));
-            match tokens[..] {
-                [x, "is", "at", t, u] => {
-                    [
-                        Some((T, t.parse().unwrap())),
-                        Some((U, u.parse().unwrap())),
-                        Some((index(x), 1)),
-                        None,
-                    ]
-                },
-                [y, "is", t, u, "from", x] => {
-                    [
-                        Some((T, t.parse().unwrap())),
-                        Some((U, u.parse().unwrap())),
-                        Some((index(x), -1)),
-                        Some((index(y), 1)),
-                    ]
-                }
-                [z, "is", "between", x, "and", y] => {
-                    [
-                        Some((index(x), -1)),
-                        Some((index(y), -1)),
-                        Some((index(z), 2)),
-                        None,
-                    ]
-                }
-                _ => unreachable!()
-            }
-        })
-        .collect();
-
-    // width and height of matrix. Width calculated by the number of unique variable names, plus
-    // the T and U columns.
     let width = indices.len();
-    let height = compact.len();
+    let height = input.lines().count();
 
     // indexes for the equations matrix
     let mut cols_to_rows = vec![Bitset::default(); width];
@@ -173,12 +86,35 @@ fn solve(input: &str) -> Input {
 
     let mut equations = vec![vec![0; width]; height];
 
-    // now, build the matrix
-    for (row, terms) in compact.into_iter().enumerate() {
-        for (col, value) in terms.into_iter().flatten() {
+    let mut tokens = Vec::new();
+    for (row, line) in input.lines().enumerate() {
+        let mut populate = |col: usize, value: i32| {
             cols_to_rows[col].set(row, true);
             rows_to_cols[row].set(col, true);
             equations[row][col] = value;
+        };
+
+        tokens.clear();
+        tokens.extend(line.split([' ', ',']));
+
+        match tokens[..] {
+            [x, "is", "at", t, u] => {
+                populate(T, t.parse().unwrap());
+                populate(U, u.parse().unwrap());
+                populate(indices[x], 1);
+            },
+            [y, "is", t, u, "from", x] => {
+                populate(T, t.parse().unwrap());
+                populate(U, u.parse().unwrap());
+                populate(indices[x], -1);
+                populate(indices[y], 1);
+            }
+            [z, "is", "between", x, "and", y] => {
+                populate(indices[x], -1);
+                populate(indices[y], -1);
+                populate(indices[z], 2);
+            }
+            _ => unreachable!()
         }
     }
 
