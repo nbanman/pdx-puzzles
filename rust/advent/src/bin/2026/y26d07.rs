@@ -60,8 +60,9 @@ fn main() {
 }
 
 fn solve(input: &str) -> Input {
+    let mut tokens = Vec::new();
     // make my own indices
-    let mut indices: FxHashMap<&str, usize> = ["t", "u", "SHOVEL", "X"]
+    let mut my_indices: FxHashMap<&str, usize> = ["t", "u", "SHOVEL", "X"]
         .into_iter()
         .chain(input
             .split([' ', '\n'])
@@ -71,6 +72,46 @@ fn solve(input: &str) -> Input {
         .enumerate()
         .map(|(v, k)| (k, v))
         .collect();
+
+    let my_width = my_indices.len();
+    let my_height = input.lines().count();
+
+    // indexes for the equations matrix
+    let mut my_cols_to_rows = vec![Bitset::default(); my_width];
+    let mut my_rows_to_cols = vec![Bitset::default(); my_height];
+
+    let mut my_equations = vec![vec![0; my_width]; my_height];
+
+    for (row, line) in input.lines().enumerate() {
+        tokens.clear();
+        tokens.extend(line.split([' ', ',']));
+
+        let mut populate = |col: usize, value: i32| {
+            my_cols_to_rows[col].set(row, true);
+            my_rows_to_cols[row].set(col, true);
+            my_equations[row][col] = value;
+        };
+
+        match tokens[..] {
+            [x, "is", "at", t, u] => {
+                populate(T, t.parse().unwrap());
+                populate(U, u.parse().unwrap());
+                populate(my_indices[x], 1);
+            },
+            [y, "is", t, u, "from", x] => {
+                populate(T, t.parse().unwrap());
+                populate(U, u.parse().unwrap());
+                populate(my_indices[x], -1);
+                populate(my_indices[y], 1);
+            }
+            [z, "is", "between", x, "and", y] => {
+                populate(my_indices[x], -1);
+                populate(my_indices[y], -1);
+                populate(my_indices[z], 2);
+            }
+            _ => unreachable!()
+        }
+    }
 
     // translate strings to usize
     let mut indices: HashMap<&str, usize, _> =
@@ -82,7 +123,7 @@ fn solve(input: &str) -> Input {
         *(indices).entry(id).or_insert(size)
     };
 
-    let mut tokens = Vec::new();
+
 
     // intermediate parse of rows. Can't immediately create matrix because we need the metadata
     // from processing each row
@@ -125,17 +166,6 @@ fn solve(input: &str) -> Input {
     // the T and U columns.
     let width = indices.len();
     let height = compact.len();
-
-    let mut test_vars = vec!["t", "u", "SHOVEL", "X"];
-    test_vars.extend(
-        input
-            .split([' ', '\n'])
-            .filter(|s| *s != "SHOVEL" && *s != "X")
-            .filter(|s| s.as_bytes().iter().all(|b| b.is_ascii_uppercase()))
-            .unique()
-    );
-
-    let test_vars = test_vars.into_iter().enumerate().collect::<HashMap<_, _>>();
 
     // indexes for the equations matrix
     let mut cols_to_rows = vec![Bitset::default(); width];
