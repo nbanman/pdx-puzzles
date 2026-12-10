@@ -1,14 +1,27 @@
 package org.gristle.pdxpuzzles.advent.y2026
 
 import org.gristle.pdxpuzzles.advent.utilities.Day
+import org.gristle.pdxpuzzles.utilities.combinatorics.getCombinations
 import org.gristle.pdxpuzzles.utilities.objects.Coord
 
 class Y26D07(input: String) : Day {
 
     sealed interface Equation {
-        class Offset(val offset: Coord, val id: String) : Equation
-        class Between(val a: String, val c: String) : Equation
-        class Extend(val start: String, val crux: String) : Equation
+        class Offset(val offset: Coord, val id: String) : Equation {
+            override fun toString(): String {
+                return "O: ${id.value()} + $offset"
+            }
+        }
+        class Between(val a: String, val c: String) : Equation {
+            override fun toString(): String {
+                return "B: (${a.value()} + ${c.value()}) / 2"
+            }
+        }
+        class Extend(val start: String, val crux: String) : Equation {
+            override fun toString(): String {
+                return "E: 2 * ${crux.value()} - ${start.value()}"
+            }
+        }
 
         fun getPosOrNull(locations: Map<String, Coord>): Coord? {
             return when (this) {
@@ -19,7 +32,6 @@ class Y26D07(input: String) : Day {
                     ?.minusOrNull(locations[start])
             }
         }
-
         fun asString(locations: Map<String, Coord>) = when (this) {
             is Offset -> {
                 "O: $id - ${offset.unaryMinus()}"
@@ -33,65 +45,72 @@ class Y26D07(input: String) : Day {
         }
 
         companion object {
+            val ids = mutableMapOf<String, Int>()
+            val coords = mutableMapOf<Coord, String>()
+            val locations = mutableMapOf<Int, Coord>()
             private fun Coord.plusOrNull(other: Coord?): Coord? = other?.plus(this)
             private fun Coord.minusOrNull(other: Coord?): Coord? = other?.let { this - it }
+            private fun String.value(): String = locations[ids.getValue(this)]?.toString() ?: this
         }
     }
 
-    fun parse(input: String): Map<String, Coord> {
-        val locations = mutableMapOf<String, Coord>()
+    init {
         val equations = mutableMapOf<String, MutableList<Equation>>()
-        val offsets = mutableMapOf<Coord, Pair<String, String>>()
 
         for (line in input.lines()) {
             val s = line.split(' ', ',')
-            val id = s[0]
+            val stringId = s[0]
             if (s.size == 5) {
-                locations[id] = Coord(s[3].toInt(), s[4].toInt())
+                if ()
+                Equation.locations[stringId] = Coord(s[3].toInt(), s[4].toInt())
             } else if (s[2] == "between") {
                 val a = s[3]
                 val c = s[5]
 
                 val between = Equation.Between(a, c)
-                equations.getOrPut(id) { mutableListOf() }.add(between)
+                equations.getOrPut(stringId) { mutableListOf() }.add(between)
 
-                val extendA = Equation.Extend(c, id)
+                val extendA = Equation.Extend(c, stringId)
                 equations.getOrPut(a) { mutableListOf() }.add(extendA)
 
-                val extendC = Equation.Extend(a, id)
+                val extendC = Equation.Extend(a, stringId)
                 equations.getOrPut(c) { mutableListOf() }.add(extendC)
             } else {
                 val offset = Coord(s[2].toInt(), s[3].toInt())
-                offsets.add(offset)
+//                offsets.add(offset)
                 val other = s[5]
 
                 val offsetId = Equation.Offset(offset, other)
-                equations.getOrPut(id) { mutableListOf() }.add(offsetId)
+                equations.getOrPut(stringId) { mutableListOf() }.add(offsetId)
 
-                val offsetOther = Equation.Offset(-offset, id)
+                val offsetOther = Equation.Offset(-offset, stringId)
                 equations.getOrPut(other) { mutableListOf() }.add(offsetOther)
             }
         }
 
-        for (overlappingId in locations.keys.intersect(equations.keys)) {
+        for (overlappingId in Equation.locations.keys.intersect(equations.keys)) {
             equations.remove(overlappingId)
         }
 
-        val test = equations
-            .values
-            .filter { it.count { it is Equation.Offset } > 1 }
-            .map { list ->
-                list
-                    .filterIsInstance<Equation.Offset>()
-                    .map { it.asString(locations) }
-            }.filter { it.size > 1 }
+        val test: List<Pair<String, List<List<Equation.Offset>>>> = equations
+            .map { [k, e] -> k to e.filterIsInstance<Equation.Offset>() }
+            .filter { [k, e] -> e.size > 1 }
+            .map { [k, offsets] -> k to offsets.getCombinations(2) }
+
+        for ((id, combos) in test) {
+            for ([a, b] in combos) {
+                if (a.offset == b.offset) {
+
+                }
+            }
+        }
 
         do {
             var changed = false
             for (equationId in equations.keys.toList()) {
                  for (equation in equations[equationId] ?: emptyList<Equation>()) {
-                    equation.getPosOrNull(locations)?.let { pos ->
-                        locations[equationId] = pos
+                    equation.getPosOrNull(Equation.locations)?.let { pos ->
+                        Equation.locations[equationId] = pos
                         equations.remove(equationId)
                         changed = true
                         break
@@ -99,17 +118,14 @@ class Y26D07(input: String) : Day {
                 }
             }
         } while (changed)
-
-        return locations
+        println("All done!")
     }
 
-    val locations = parse(input)
-
-    override fun part1(): String = locations.getValue("SHOVEL").let { (x, y) -> "$x,$y" }
-    override fun part2(): String = locations.getValue("X").let { (x, y) -> "$x,$y" }
+    override fun part1(): String = Equation.locations.getValue("SHOVEL").let { (x, y) -> "$x,$y" }
+    override fun part2(): String = Equation.locations.getValue("X").let { (x, y) -> "$x,$y" }
 }
 // three scenarios:
-// 1. a = b + o, c = b + o => a = c
+// 1. a = b + o, c = b + o => a = c => b = a - o, b = c - o, already handled!
 // 2. a = b + o, a = d + o => b = d
 // 3. a = b + o, a = c + o2 => b = c + o2 - o1, c = b + o1 - o2
 
