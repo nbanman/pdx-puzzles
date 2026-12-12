@@ -264,7 +264,9 @@ fn deduce(board: &mut Input, part2: bool) {
                             if pos == p {
                                 let rev_index = if index == 0 { 1 } else { 0 };
                                 board[pos] = Tile::impute(open[0], equivocal[rev_index].0, true);
-                                next.push(equivocal[index].1);
+                                for (_, adj_pos) in equivocal {
+                                    next.push(adj_pos);
+                                }
                                 break;
                             }
                         }
@@ -363,7 +365,7 @@ L...#...-.
     }
 }
 
-// Input parsed (4.772ms)
-// 1. 7900614718 (460μs)
-// 2. 8724107804 (15.179ms)
-// Total: 20.416ms
+// Input parsed (4.608ms)
+// 1. 7900614718 (466μs)
+// 2. 8724107804 (13.407ms)
+// Total: 18.486ms
