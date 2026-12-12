@@ -164,7 +164,7 @@ fn main() {
 
 fn parse_input(input: &str) -> Input {
     let mut board = Grid2::new2d_map_str(input, Tile::from).unwrap();
-    deduce(&mut board);
+    deduce(&mut board, false);
     board
 }
 
@@ -182,8 +182,9 @@ fn position_factor(pos: Pos) -> usize {
     1 + 1 * pos.y() + 1000 * pos.x()
 }
 
+#[allow(dead_code)]
 fn print_board(board: &Input) {
-    println!("{}", board.to_string(|t| {
+    println!("{}\n", board.to_string(|t| {
         match t {
             Tile::Obstruction => '#',
             Tile::Damaged => '.',
@@ -197,7 +198,7 @@ fn print_board(board: &Input) {
     }));
 }
 
-fn deduce(board: &mut Input) {
+fn deduce(board: &mut Input, part2: bool) {
     let mut todo: Vec<Pos> = board
         .iter_with_coords()
         .filter(|&(_, &tile)| tile == Tile::Damaged)
@@ -227,61 +228,105 @@ fn deduce(board: &mut Input) {
                 match adj {
                     OpenStatus::Open(dir) => { open.push(dir) },
                     OpenStatus::Closed(dir) => { closed.push(dir) },
-                    OpenStatus::Equivocal(_, pos) => { equivocal.push(pos) },
+                    OpenStatus::Equivocal(dir, pos) => { equivocal.push((dir, pos)) },
                 }
             }
 
             if open.len() == 2 {
                 board[pos] = Tile::impute(open[0], open[1], true);
-                for adj_pos in equivocal {
+                for (_, adj_pos) in equivocal {
                     next.push(adj_pos);
                 }
             } else if closed.len() == 2 {
                 board[pos] = Tile::impute(closed[0], closed[1], false);
-                for adj_pos in equivocal {
+                for (_, adj_pos) in equivocal {
                     next.push(adj_pos);
+                }
+            } else if part2 && open.len() == 1 && equivocal.len() == 2 {
+                for (index, (adj_dir, adj_pos)) in equivocal.iter().enumerate() {
+                    const TURNS: [fn(&Cardinal) -> Cardinal; 3] =
+                        [Cardinal::left, Cardinal::right, Cardinal::straight];
+                    let connectors: Vec<_> = TURNS
+                        .into_iter()
+                        .filter_map(|turn| {
+                            let dir = turn(&adj_dir);
+                            let next_pos = adj_pos.move_direction(dir, 1)?;
+                            let tile = *board.get(next_pos)?;
+                            if tile == Tile::Obstruction || tile == Tile::Damaged { return None; }
+                            let open_status = tile.open_to(dir, next_pos);
+                            if matches!(open_status, OpenStatus::Closed(_)) { return None; }
+                            Some((next_pos, dir, tile))
+                        })
+                        .collect();
+                    if connectors.len() == 1 {
+                        let (conn_pos, conn_dir, _) = connectors[0];
+                        if let Some((p, _)) = travel_trace(board, conn_pos, conn_dir, None) {
+                            if pos == p {
+                                let rev_index = if index == 0 { 1 } else { 0 };
+                                board[pos] = Tile::impute(open[0], equivocal[rev_index].0, true);
+                                next.push(equivocal[index].1);
+                                break;
+                            }
+                        }
+                    }
                 }
             }
         }
         std::mem::swap(&mut todo, &mut next);
     }
 }
-
-fn dfs(board: &mut Input, pos: Pos, dir: Cardinal, damaged_count: usize) -> bool {
-    true
-}
-
 fn part1(board: &Input) -> Output {
     microseconds(&board)    
 }
 
+fn travel_trace(board: &Input, pos: Pos, dir: Cardinal, initial_pos: Option<Pos>) -> Option<(Pos, Cardinal)> {
+    if let Some(initial) = initial_pos && initial == pos {
+        return None;
+    }
+    let initial_pos = if initial_pos.is_some() {
+        initial_pos
+    } else {
+        Some(pos)
+    };
+    let tile = board[pos];
+    if tile == Tile::Damaged {
+        return Some((pos, dir));
+    }
+    let turn = tile.trace(dir);
+    let next_pos = pos.move_direction(turn, 1)?;
+    
+    travel_trace(board, next_pos, turn, initial_pos)
+}
+
 fn part2(mut board: Input) -> Output {
-    todo!()
+    while board.iter().any(|&t| t == Tile::Damaged) {
+        deduce(&mut board, true);
+    }
+    microseconds(&board)
 }
 
-#[test]
-fn default() {
-    let input = get_input(26, 9).unwrap();
-    let input = parse_input(&input);
-    assert_eq!(7900614718, part1(&input));
-    // assert_eq!(YY, part2(&input));
-}
+#[cfg(test)]
+mod tests {
+    use std::sync::LazyLock;
+    use advent::utilities::get_input::get_input;
+    use utilities::structs::grid::Grid2;
+    use crate::{Tile, microseconds, parse_input, part1, part2};
 
-#[test]
-fn test1() {
-    let (input1, input2, input3) = itertools::Itertools::collect_tuple([
-        r"...#..
+    type Input = Grid2<Tile>;
+
+    static INPUT: LazyLock<[Input; 3]> = LazyLock::new(|| {
+            [r"...#..
 ......
 F...F.
 L..7..
 ......
 ...#..
 ",
-        r"F-7
+            r"F-7
 |#|
 L-J
 ",
-        r"..........
+            r"..........
 .|.F..|...
 ..|....-..
 ...L.F-..J
@@ -292,19 +337,33 @@ L...#...-.
 ..||..-.-.
 ..........
 ",
-    ]
-    .map(|s| parse_input(s))
-    .into_iter())
-    .unwrap();
-    
-    assert_eq!(50104, microseconds(&input2));
-    assert_eq!(290521, part1(&input1));
-    assert_eq!(1853455, part1(&input3));
+        ]
+        .map(|s| parse_input(s))
+    });
+
+    #[test]
+    fn default() {
+        let input = get_input(26, 9).unwrap();
+        let input = parse_input(&input);
+        assert_eq!(7900614718, part1(&input));
+        assert_eq!(8724107804, part2(input));
+    }
+
+    #[test]
+    fn test1() {
+        assert_eq!(50104, microseconds(&INPUT[1]));
+        assert_eq!(290521, part1(&INPUT[0]));
+        assert_eq!(1853455, part1(&INPUT[2]));
+    }
+
+    #[test]
+    fn test2() {
+        assert_eq!(662985, part2(INPUT[0].clone()));
+        assert_eq!(2663193, part2(INPUT[2].clone()));
+    }
 }
 
-#[test]
-fn test2() {
-    let input = r"";
-    let input = parse_input(input);
-    // assert_eq!(YY, part2(&input));
-}
+// Input parsed (4.772ms)
+// 1. 7900614718 (460μs)
+// 2. 8724107804 (15.179ms)
+// Total: 20.416ms
