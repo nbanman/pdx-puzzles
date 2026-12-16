@@ -1,309 +1,272 @@
+use std::fmt::Display;
 use advent::utilities::get_input::get_input;
+use itertools::Itertools;
 use utilities::enums::cardinals::Cardinal;
 use utilities::structs::coord::Coord2U;
 use utilities::structs::grid::Grid2;
 use utilities::structs::stopwatch::{ReportDuration, Stopwatch};
 
-type Input = Grid2<Tile>;
+type Traces = Vec<Option<((Pos, Cardinal), (Pos, Cardinal))>>;
+type Board = Grid2<Tile>;
+type Input = (Board, Traces);
 type Output = usize;
 type Pos = Coord2U;
 
 #[derive(Copy, Clone, Debug, PartialEq)]
-enum Tile {
-    Obstruction,
-    Damaged,
-    Vt,
-    Hz,
-    Se,
-    Sw,
-    Ne,
-    Nw,
-}
+struct Tile(u8);
 
 impl From<char> for Tile {
     fn from(c: char) -> Self {
-        match c {
-            '#' => Tile::Obstruction,
-            '.' => Tile::Damaged,
-            '|' => Tile::Vt,
-            '-' => Tile::Hz,
-            'F' => Tile::Se,
-            '7' => Tile::Sw,
-            'L' => Tile::Ne,
-            'J' => Tile::Nw,
-            _ => unreachable!("Unknown tile: {}", c),
-        }
-    }
-}
-
-impl Tile {
-    fn ms(&self) -> usize {
-        match self {
-            Tile::Vt => 2,
-            Tile::Hz => 3,
-            Tile::Se => 5,
-            Tile::Sw => 7,
-            Tile::Ne => 11,
-            Tile::Nw => 13,
-            _ => 0,
-        }
-    }
-
-    fn open_to(&self, dir: Cardinal, pos: Pos) -> OpenStatus {
-        match self {
-            Tile::Obstruction => OpenStatus::Closed(dir),
-            Tile::Damaged => OpenStatus::Equivocal(dir, pos),
-            Tile::Vt => match dir {
-                Cardinal::North | Cardinal::South => OpenStatus::Open(dir),
-                Cardinal::East | Cardinal::West => OpenStatus::Closed(dir),
-            },
-            Tile::Hz => match dir {
-                Cardinal::East | Cardinal::West => OpenStatus::Open(dir),
-                Cardinal::North | Cardinal::South => OpenStatus::Closed(dir),
-            },
-            Tile::Se => match dir {
-                Cardinal::North | Cardinal::West => OpenStatus::Open(dir),
-                _ => OpenStatus::Closed(dir),
-            },
-            Tile::Sw => match dir {
-                Cardinal::North | Cardinal::East => OpenStatus::Open(dir),
-                _ => OpenStatus::Closed(dir),
-            },
-            Tile::Ne => match dir {
-                Cardinal::South | Cardinal::West => OpenStatus::Open(dir),
-                _ => OpenStatus::Closed(dir),
-            },
-            Tile::Nw => match dir {
-                Cardinal::South | Cardinal::East => OpenStatus::Open(dir),
-                _ => OpenStatus::Closed(dir),
-            },
-        }
-    }
-
-    fn impute(a: Cardinal, b: Cardinal, is_open: bool) -> Self {
-        let mut combo = 0u8;
-        let mut set = |dir: Cardinal| {
-            combo += match dir {
-                Cardinal::North => 1,
-                Cardinal::East => 2,
-                Cardinal::South => 4,
-                Cardinal::West => 8,
-            }
+        let i = match c {
+            '#' => 0xf0,
+            '|' => 0x3c,
+            '-' => 0xc3,
+            '.' => 0x00,
+            'F' => 0x96,
+            '7' => 0xa5,
+            'L' => 0x5a,
+            'J' => 0x69,
+            _ => unreachable!()
         };
-        set(a);
-        set(b);
-
-        if is_open {
-            match combo {
-                3 => Self::Ne,
-                5 => Self::Vt,
-                9 => Self::Nw,
-                6 => Self::Se,
-                10 => Self::Hz,
-                12 => Self::Sw,
-                _ => unreachable!()
-            }
-        } else {
-            match combo {
-                3 => Self::Sw,
-                5 => Self::Hz,
-                9 => Self::Se,
-                6 => Self::Nw,
-                10 => Self::Vt,
-                12 => Self::Ne,
-                _ => unreachable!()
-            }
+        Tile(i)
+    }
+}
+impl Tile {
+    fn blocked(&self) -> u8 { self.0 >> 4 }
+    fn open(&self) -> u8 { self.0 & 0xf }
+    fn equivocal(&self) -> u8 {
+        !(self.blocked() | self.open()) & 0xf
+    }
+    fn resolved(&self) -> bool {
+        self.blocked().count_ones() >= 2
+    }
+    fn set_open(&self, dir: Cardinal) -> Self {
+        let bit = match dir {
+            Cardinal::North => 8,
+            Cardinal::East => 2,
+            Cardinal::South => 4,
+            Cardinal::West => 1,
+        };
+        Self(self.0 | bit).sync()
+    }
+    fn sync(&self) -> Self {
+        let mut i = self.0;
+        if (i & 0xf).count_ones() == 2 {
+            i = i | ((!i << 4) & 0xff);
         }
+        if (i >> 4).count_ones() == 2 {
+            i = i | ((!i & 0xff) >> 4);
+        }
+        Self(i)
     }
 
-    fn trace(&self, dir: Cardinal) -> Cardinal {
-        match self {
-            Tile::Vt | Tile:: Hz => dir,
-            Tile::Se => if dir == Cardinal::North {
-                Cardinal::East
-            } else {
-                Cardinal::South
-            },
-            Tile::Sw => if dir == Cardinal::North {
-                Cardinal::West
-            } else {
-                Cardinal::South
-            },
-            Tile::Ne => if dir == Cardinal::South {
-                Cardinal::East
-            } else {
-                Cardinal::North
-            },
-            Tile::Nw => if dir == Cardinal::South {
-                Cardinal::West
-            } else {
-                Cardinal::North
-            },
-            _ => unreachable!(),
+    fn to_char(&self) -> char {
+        match self.blocked() {
+            0xf => '#',
+            0x3 => '|',
+            0xc => '-',
+            0x9 => 'F',
+            0xa => '7',
+            0x5 => 'L',
+            0x6 => 'J',
+            _ => '.',
         }
     }
 }
 
-#[derive(Copy, Clone, Debug, PartialEq)]
-enum OpenStatus {
-    Open(Cardinal),
-    Closed(Cardinal),
-    Equivocal(Cardinal, Pos),
+impl Display for Tile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::result::Result<(), std::fmt::Error> {
+        write!(f, "{}: B{}, O{} ({})", self.to_char(), self.blocked(), self.open(), self.0)
+    }
 }
 
 fn main() {
     let input = get_input(26, 9).unwrap();
     let mut stopwatch = Stopwatch::new();
     stopwatch.start();
-    let input = parse_input(&input);
+    let (board, traces) = parse_input(&input);
     println!("Input parsed ({})", stopwatch.lap().report());
-    println!("1. {} ({})", part1(&input), stopwatch.lap().report());
-    println!("2. {} ({})", part2(input), stopwatch.lap().report());
+    println!("1. {} ({})", part1(&board), stopwatch.lap().report());
+    println!("2. {} ({})", part2(board, traces), stopwatch.lap().report());
     println!("Total: {}", stopwatch.stop().report());
+}
+
+fn dirs(bits: u8) -> impl Iterator<Item = Cardinal> {
+    (0..4).filter_map(move |idx| {
+        if bits & (1 << idx) != 0 {
+            let dir = match idx {
+                0 => Cardinal::West,
+                1 => Cardinal::East,
+                2 => Cardinal::South,
+                3 => Cardinal::North,
+                _ => unreachable!()
+            };
+            Some(dir)
+        } else {
+            None
+        }
+    })
 }
 
 fn parse_input(input: &str) -> Input {
     let mut board = Grid2::new2d_map_str(input, Tile::from).unwrap();
-    deduce(&mut board, false);
-    board
+    let mut traces = Vec::from_fn(board.len(), |_| None);
+    for (pos, &tile) in board.iter_with_coords() {
+        if tile.open().count_ones() == 2 {
+            update_traces(&board, &mut traces, pos, tile);
+        }
+    }
+    deduce(&mut board, &mut traces, false);
+    (board, traces)
 }
 
-fn microseconds(board: &Input) -> usize {
+fn microseconds(board: &Board) -> usize {
     board
         .iter_with_coords()
         .map(|(pos, tile)| {
-            tile.ms() * position_factor(pos)
+            let ms = match tile.0 & 0xf {
+                12 => 2,
+                3 => 3,
+                6 => 5,
+                5 => 7,
+                10 => 11,
+                9 => 13,
+                _ => 0,
+            };
+            ms * (1 + pos.y() + 1000 * pos.x())
         })
         .sum()
 }
 
-#[inline]
-fn position_factor(pos: Pos) -> usize {
-    1 + 1 * pos.y() + 1000 * pos.x()
-}
-
 #[allow(dead_code)]
-fn print_board(board: &Input) {
-    println!("{}\n", board.to_string(|t| {
-        match t {
-            Tile::Obstruction => '#',
-            Tile::Damaged => '.',
-            Tile::Vt => '|',
-            Tile::Hz => '-',
-            Tile::Se => 'F',
-            Tile::Sw => '7',
-            Tile::Ne => 'L',
-            Tile::Nw => 'J',
-        }
-    }));
+fn print_board(board: &Board) {
+    println!("{}\n", board.to_string(|t| t.to_char()));
 }
 
-fn deduce(board: &mut Input, part2: bool) {
-    let mut todo: Vec<Pos> = board
-        .iter_with_coords()
-        .filter(|&(_, &tile)| tile == Tile::Damaged)
-        .map(|(pos, _)| pos)
+fn deduce(board: &mut Board, traces: &mut Traces, part2: bool) {
+    let mut unresolved: Vec<_> = board.iter()
+        .enumerate()
+        .filter_map(|(idx, tile)| if tile.resolved() { None } else { Some(idx) })
         .collect();
-    let mut next: Vec<Pos> = Vec::with_capacity(todo.len());
-
-    while !todo.is_empty() {
-        for pos in todo.drain(..) {
-            // first check if piece is still unassigned
-            if board[pos] != Tile::Damaged { continue; }
-
-            let neighbors = Cardinal::entries()
-                .map(|dir| {
-                    pos.move_direction(dir, 1)
-                        .map(|adj_pos| {
-                           board.get(adj_pos).map(|tile| tile.open_to(dir, adj_pos))
-                        })
-                        .flatten()
-                        .unwrap_or(OpenStatus::Closed(dir))
+    let mut changed = true;
+    while !unresolved.is_empty() && changed {
+        changed = false;
+        let mut idx = unresolved.len() - 1;
+        loop {
+            let pos = board.coord_of(unresolved[idx]).unwrap();
+            let tile = board[pos];
+            static ADJACENT_VALUES: [(fn(&Pos) -> Option<Pos>, u8); 4] = [
+                (Pos::north, 0x44),
+                (Pos::south, 0x88),
+                (Pos::east, 0x11),
+                (Pos::west, 0x22),
+            ];
+            let st = ADJACENT_VALUES.iter()
+                .fold(0, |acc, (moving, mask)| {
+                    let adj_tile = if let Some(adj_pos) = moving(&pos) {
+                        board.get(adj_pos).copied().unwrap_or(Tile(0xf0))
+                    } else {
+                        Tile(0xf0)
+                    };
+                    acc | (adj_tile.0 & *mask)
                 });
-            let mut open = Vec::new();
-            let mut closed = Vec::new();
-            let mut equivocal = Vec::new();
-
-            for adj in neighbors {
-                match adj {
-                    OpenStatus::Open(dir) => { open.push(dir) },
-                    OpenStatus::Closed(dir) => { closed.push(dir) },
-                    OpenStatus::Equivocal(dir, pos) => { equivocal.push((dir, pos)) },
-                }
-            }
-
-            if open.len() == 2 {
-                board[pos] = Tile::impute(open[0], open[1], true);
-                for (_, adj_pos) in equivocal {
-                    next.push(adj_pos);
-                }
-            } else if closed.len() == 2 {
-                board[pos] = Tile::impute(closed[0], closed[1], false);
-                for (_, adj_pos) in equivocal {
-                    next.push(adj_pos);
-                }
-            } else if part2 && open.len() == 1 && equivocal.len() == 2 {
-                for (index, (adj_dir, adj_pos)) in equivocal.iter().enumerate() {
-                    const TURNS: [fn(&Cardinal) -> Cardinal; 3] =
-                        [Cardinal::left, Cardinal::right, Cardinal::straight];
-                    let connectors: Vec<_> = TURNS
-                        .into_iter()
-                        .filter_map(|turn| {
-                            let dir = turn(&adj_dir);
-                            let next_pos = adj_pos.move_direction(dir, 1)?;
-                            let tile = *board.get(next_pos)?;
-                            if tile == Tile::Obstruction || tile == Tile::Damaged { return None; }
-                            let open_status = tile.open_to(dir, next_pos);
-                            if matches!(open_status, OpenStatus::Closed(_)) { return None; }
-                            Some((next_pos, dir, tile))
-                        })
-                        .collect();
-                    if connectors.len() == 1 {
-                        let (conn_pos, conn_dir, _) = connectors[0];
-                        if let Some((p, _)) = travel_trace(board, conn_pos, conn_dir, None) {
-                            if pos == p {
-                                let rev_index = if index == 0 { 1 } else { 0 };
-                                board[pos] = Tile::impute(open[0], equivocal[rev_index].0, true);
-                                for (_, adj_pos) in equivocal {
-                                    next.push(adj_pos);
-                                }
-                                break;
+            let neighbors_state = (st & 0b10101010) >> 1 | (st & 0b01010101) << 1;
+            let mut updated_tile = Tile(neighbors_state | tile.0).sync();
+            if updated_tile == tile && part2 {
+                if tile.open().count_ones() == 1 && tile.blocked().count_ones() == 1 {
+                    let dir = dirs(tile.open()).next().unwrap();
+                    let adj_pos = pos.move_direction(dir, 1).unwrap();
+                    let end = traces[board.index_of(adj_pos).unwrap()]
+                        .map(|((a_pos, a_dir), b)| {
+                            if a_pos.move_direction(a_dir, 1) == Some(pos) {
+                                b
+                            } else {
+                                (a_pos, a_dir)
+                            }
+                        });
+                    if let Some((end_pos, end_dir)) = end {
+                        let (a, b) = dirs(tile.equivocal()).collect_tuple().unwrap();
+                        if let Some(end_pos) = end_pos.move_direction(end_dir, 1) {
+                            if end_pos == pos.move_direction(a, 1).unwrap() {
+                                updated_tile = tile.set_open(b);
+                            } else if end_pos == pos.move_direction(b, 1).unwrap() {
+                                updated_tile = tile.set_open(a);
                             }
                         }
                     }
                 }
+            }    
+            if updated_tile != tile {
+                changed = true;
+                board[pos] = updated_tile;
+                if updated_tile.resolved() {
+                    update_traces(board, traces, pos, updated_tile);
+                    unresolved.swap_remove(idx);
+                    if idx != unresolved.len() { continue; }
+                }
+            }
+            if idx == 0 {
+                break;
+            } else {
+                idx -= 1;
             }
         }
-        std::mem::swap(&mut todo, &mut next);
     }
-}
-fn part1(board: &Input) -> Output {
-    microseconds(&board)    
 }
 
-fn travel_trace(board: &Input, pos: Pos, dir: Cardinal, initial_pos: Option<Pos>) -> Option<(Pos, Cardinal)> {
-    if let Some(initial) = initial_pos && initial == pos {
-        return None;
-    }
-    let initial_pos = if initial_pos.is_some() {
-        initial_pos
-    } else {
-        Some(pos)
+fn update_traces(board: &Board, traces: &mut Traces, pos: Pos, tile: Tile) {
+    let neighbor_trace: Vec<_> = dirs(tile.open())
+        .map(|dir| {
+            let adj_pos = pos.move_direction(dir, 1).unwrap();
+            let idx = board.index_of(adj_pos).unwrap();
+            let trace = traces[idx].map(|((a_pos, a_dir), b)| {
+                if Some(pos) == a_pos.move_direction(a_dir, 1) {
+                    b
+                } else {
+                    (a_pos, a_dir)
+                }
+            });
+            (dir, trace)
+        })
+        .collect();
+    let get_end = |idx: usize| {
+        let (b, a) = neighbor_trace[idx];
+        a.unwrap_or((pos, b))
     };
-    let tile = board[pos];
-    if tile == Tile::Damaged {
-        return Some((pos, dir));
+    let end = Some((get_end(0), get_end(1)));
+    match neighbor_trace.iter().filter(|&(_, x)| x.is_some()).count() {
+        0 => {
+            traces[board.index_of(pos).unwrap()] = end;
+        },
+        1 => {
+            let other = neighbor_trace.iter()
+                .filter_map(|&(_, adj)| {
+                    adj.map(|(pos, _)| pos)
+                })
+                .next()
+                .unwrap();
+            traces[board.index_of(pos).unwrap()] = end;
+            traces[board.index_of(other).unwrap()] = end;
+        }
+        2 => {
+            for other in neighbor_trace.into_iter()
+                .filter_map(|(_, adj)| {
+                    adj.map(|(pos, _)| pos)
+                })
+            {
+                traces[board.index_of(other).unwrap()] = end;
+            }
+        }
+        _ => { unreachable!(); }
     }
-    let turn = tile.trace(dir);
-    let next_pos = pos.move_direction(turn, 1)?;
-    
-    travel_trace(board, next_pos, turn, initial_pos)
 }
 
-fn part2(mut board: Input) -> Output {
-    while board.iter().any(|&t| t == Tile::Damaged) {
-        deduce(&mut board, true);
-    }
+fn part1(board: &Board) -> Output {
+    microseconds(&board)
+}
+
+fn part2(mut board: Board, mut traces: Traces) -> Output {
+    deduce(&mut board, &mut traces, true);
     microseconds(&board)
 }
 
@@ -311,10 +274,9 @@ fn part2(mut board: Input) -> Output {
 mod tests {
     use std::sync::LazyLock;
     use advent::utilities::get_input::get_input;
-    use utilities::structs::grid::Grid2;
-    use crate::{Tile, microseconds, parse_input, part1, part2};
+    use crate::{microseconds, parse_input, part1, part2, Traces, Board};
 
-    type Input = Grid2<Tile>;
+    type Input = (Board, Traces);
 
     static INPUT: LazyLock<[Input; 3]> = LazyLock::new(|| {
             [r"...#..
@@ -345,27 +307,30 @@ L...#...-.
 
     #[test]
     fn default() {
+        println!("{:?}", std::thread::current().name());
         let input = get_input(26, 9).unwrap();
-        let input = parse_input(&input);
-        assert_eq!(7900614718, part1(&input));
-        assert_eq!(8724107804, part2(input));
+        let (board, traces) = parse_input(&input);
+        assert_eq!(7900614718, part1(&board));
+        assert_eq!(8724107804, part2(board, traces));
     }
 
     #[test]
     fn test1() {
-        assert_eq!(50104, microseconds(&INPUT[1]));
-        assert_eq!(290521, part1(&INPUT[0]));
-        assert_eq!(1853455, part1(&INPUT[2]));
+        assert_eq!(50104, microseconds(&INPUT[1].0));
+        assert_eq!(290521, part1(&INPUT[0].0));
+        assert_eq!(1853455, part1(&INPUT[2].0));
     }
 
     #[test]
     fn test2() {
-        assert_eq!(662985, part2(INPUT[0].clone()));
-        assert_eq!(2663193, part2(INPUT[2].clone()));
+        let (board, traces) = INPUT[0].clone();
+        assert_eq!(662985, part2(board, traces));
+        let (board, traces) = INPUT[2].clone();
+        assert_eq!(2663193, part2(board, traces));
     }
 }
 
-// Input parsed (4.608ms)
-// 1. 7900614718 (466μs)
-// 2. 8724107804 (13.407ms)
-// Total: 18.486ms
+// Input parsed (9.101ms)
+// 1. 7900614718 (387μs)
+// 2. 8724107804 (1.417ms)
+// Total: 10.908ms
