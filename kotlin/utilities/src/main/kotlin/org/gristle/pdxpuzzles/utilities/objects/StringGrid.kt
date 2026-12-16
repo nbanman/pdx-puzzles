@@ -3,7 +3,7 @@ package org.gristle.pdxpuzzles.utilities.objects
 
 import org.gristle.pdxpuzzles.utilities.enums.Nsew
 
-class StringGrid(val string: String) {
+class StringGrid(val string: String) : Iterable<Char> {
     val width = string.indexOf('\n')
     val height = (string.length + if (string.last() == '\n') 0 else 1) / (width + 1)
     val xIndices = 0 until width
@@ -43,4 +43,12 @@ class StringGrid(val string: String) {
 
     @Suppress("unused")
     fun getNeighborIndices(index: Int): List<Int> = Nsew.entries.mapNotNull { moveOrNull(index, it) }
+
+    override fun iterator() = iterator {
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                yield(string[y * (width + 1) + x])
+            }
+        }
+    }
 }
