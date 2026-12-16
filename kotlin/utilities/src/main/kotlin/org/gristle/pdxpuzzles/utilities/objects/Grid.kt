@@ -31,6 +31,8 @@ interface Grid<out E> : List<E> {
 
     fun coords(): List<Coord>
 
+    fun withCoord(): List<Pair<Coord, E>>
+
     fun indexOf(x: Int, y: Int): Int
 
     fun indexOf(coord: Coord): Int
@@ -162,6 +164,9 @@ class ArrayGrid<E> private constructor(
 //        (0 until height).flatMap { y -> (0 until width).map { x -> Coord(x, y) } }
 
     override fun coords(): List<Coord> = indices.map { coordOf(it) }
+
+    override fun withCoord(): List<Pair<Coord, E>> =
+        withIndex().map { [idx, e] -> coordOf(idx) to e }
 
     override fun indexOf(x: Int, y: Int): Int = y * width + x
 
