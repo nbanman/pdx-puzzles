@@ -232,7 +232,7 @@ class Y26D09(input: String) : Day {
     }
 }
 
-fun main() = Day.runDay(Y26D09::class, test[0])
+fun main() = Day.runDay(Y26D09::class)
 
 @Suppress("unused")
 private val test = listOf("""...#..
