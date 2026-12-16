@@ -93,12 +93,8 @@ class Y26D09(input: String) : Day {
 
     private fun updateTraces(pos: Coord, tile: Tile) {
         // get neighbor info
-        val neighborTrace = generateSequence(tile.open()) { it ushr 1 }
-            .takeWhile { it != 0 }
-            .withIndex()
-            .filter { [_, bits] -> bits and 1 == 1 }
-            .map { [idx, _] ->
-                val dir = (1 shl idx).toDir()
+        val neighborTrace = tile.open().toDirs()
+            .map { dir ->
                 val adjPos = pos.move(dir)
                 val idx = board.indexOf(adjPos)
                 val trace = traces[idx]
@@ -107,6 +103,7 @@ class Y26D09(input: String) : Day {
                     }
                 dir to trace
             }.toList()
+
         val endA = neighborTrace[0].let { [b, a] -> a ?: (pos to b) }
         val endB = neighborTrace[1].let { [b, a] -> a ?: (pos to b) }
         val end = endA to endB
@@ -235,7 +232,7 @@ class Y26D09(input: String) : Day {
     }
 }
 
-fun main() = Day.runDay(Y26D09::class)
+fun main() = Day.runDay(Y26D09::class, test[0])
 
 @Suppress("unused")
 private val test = listOf("""...#..
