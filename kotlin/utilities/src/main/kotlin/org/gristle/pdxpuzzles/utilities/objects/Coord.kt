@@ -54,9 +54,15 @@ data class Coord(val x: Int, val y: Int) : Comparable<Coord> {
 
     operator fun minus(coord: Coord) = Coord(x - coord.x, y - coord.y)
 
+    operator fun minus(n: Int) = Coord(x - n, y - n)
+
     operator fun times(other: Coord) = Coord(x * other.x, y * other.y)
 
+    operator fun times(n: Int) = Coord(x * n, y * n)
+
     operator fun div(other: Coord) = Coord(x / other.x, y / other.y)
+
+    operator fun div(n: Int) = Coord(x / n, y / n)
 
     operator fun rem(other: Coord) = Coord(x % other.x, y % other.y)
 
