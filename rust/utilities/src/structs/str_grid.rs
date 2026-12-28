@@ -1,10 +1,11 @@
 use std::collections::HashSet;
-
+use std::iter::Filter;
 use itertools::Itertools;
 
 use crate::{enums::cardinals::Cardinal, structs::coord::Coord};
 
 type Pos = Coord<usize, 2>;
+type Iter<'a> = Filter<std::slice::Iter<'a, u8>, fn(&&u8) -> bool>;
 
 pub mod adjacent_metadata;
 pub mod indexes_to_grid;
@@ -130,10 +131,30 @@ impl<'a> StrGrid<'a> {
             b: a_b,
         })
     }
+
+    pub fn len(&self) -> usize {
+        self.width * self.height
+    }
+
+    pub fn iter(&self) -> Iter<'_> {
+        self.s.iter().filter(|&&c| c != b'\n')
+    }
 }
 
 impl<'a> From<&'a str> for StrGrid<'a> {
     fn from(value: &'a str) -> Self {
         Self::new(value).unwrap()
+    }
+}
+
+impl<'a> IntoIterator for StrGrid<'a> {
+    type Item = &'a u8;
+    type IntoIter = Filter<
+        std::slice::Iter<'a, u8>,
+        fn(&&u8) -> bool
+    >;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.s.into_iter().filter(|&&c| c != b'\n')
     }
 }
