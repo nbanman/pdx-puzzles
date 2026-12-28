@@ -1,9 +1,8 @@
-use std::{cmp::Reverse, collections::BinaryHeap};
-
 use advent::utilities::get_input::get_input;
 use itertools::Itertools;
 use rustc_hash::FxHashSet;
 use utilities::{parsing::get_numbers::ContainsNumbers, structs::{coord::{Coord, Coord2U}, stopwatch::{ReportDuration, Stopwatch}}};
+use utilities::structs::min_heap::MinHeap;
 
 type Input = Vec<Node>;
 type Output = usize;
@@ -96,11 +95,11 @@ fn outer_edges(pos: Pos, empty: Pos, bounds: &(Pos, Pos), walls: &FxHashSet<Pos>
             let weight = {
                 let start_h = empty.manhattan_distance(neighbor);
                 let start_vertex = (start_h, 0, empty);
-                let mut open = BinaryHeap::new();
-                open.push(Reverse(start_vertex));
+                let mut open = MinHeap::new();
+                open.push(start_vertex);
                 let mut closed = FxHashSet::default();
                 let mut edge_weight = 0;
-                while let Some(Reverse((_, weight, cur_pos))) = open.pop() {
+                while let Some((_, weight, cur_pos)) = open.pop() {
                     if !closed.insert(cur_pos) { continue; }
                     if cur_pos == neighbor {
                         edge_weight = weight + 1;
@@ -115,7 +114,7 @@ fn outer_edges(pos: Pos, empty: Pos, bounds: &(Pos, Pos), walls: &FxHashSet<Pos>
                     {
                         if !closed.contains(&inner_neighbor) {
                             let h = weight + 1 + inner_neighbor.manhattan_distance(neighbor);
-                            open.push(Reverse((h, weight + 1, inner_neighbor)))
+                            open.push((h, weight + 1, inner_neighbor))
                         }
                     }
                 }
@@ -157,10 +156,10 @@ fn part2(nodes: &Input) -> Output {
 
     let outer_heuristic = |pos: Pos| pos.manhattan_distance(Pos::origin()) * 5;
     let start_vertex = (outer_heuristic(goal_data), 0, (goal_data, empty));
-    let mut open = BinaryHeap::new();
-    open.push(Reverse(start_vertex));
+    let mut open = MinHeap::new();
+    open.push(start_vertex);
     let mut closed = FxHashSet::default();
-    while let Some(Reverse((_, weight, (pos, empty)))) = open.pop() {
+    while let Some((_, weight, (pos, empty))) = open.pop() {
         if !closed.insert(pos) { continue; }
         if pos == Pos::origin() {
             return weight;
@@ -169,7 +168,7 @@ fn part2(nodes: &Input) -> Output {
         for ((neighbor, next_empty), neighbor_weight) in edges {
             if !closed.contains(&neighbor) {
                 let h = weight + neighbor_weight + outer_heuristic(neighbor);
-                open.push(Reverse((h, weight + neighbor_weight, (neighbor, next_empty))));
+                open.push((h, weight + neighbor_weight, (neighbor, next_empty)));
             }
         }
     }
