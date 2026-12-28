@@ -6,3 +6,4 @@ pub mod store;
 pub mod str_grid;
 pub mod hexagon;
 pub mod union_find;
+pub mod min_heap;
