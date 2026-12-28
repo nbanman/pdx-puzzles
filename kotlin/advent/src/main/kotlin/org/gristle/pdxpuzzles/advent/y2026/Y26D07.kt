@@ -1,152 +1,141 @@
 package org.gristle.pdxpuzzles.advent.y2026
 
 import org.gristle.pdxpuzzles.advent.utilities.Day
-import org.gristle.pdxpuzzles.utilities.combinatorics.getCombinations
-import org.gristle.pdxpuzzles.utilities.objects.Coord
+import org.gristle.pdxpuzzles.utilities.math.gcd
 
 class Y26D07(input: String) : Day {
-
-    sealed interface Equation {
-        class Offset(val offset: Coord, val id: String) : Equation {
-            override fun toString(): String {
-                return "O: ${id.value()} + $offset"
-            }
-        }
-        class Between(val a: String, val c: String) : Equation {
-            override fun toString(): String {
-                return "B: (${a.value()} + ${c.value()}) / 2"
-            }
-        }
-        class Extend(val start: String, val crux: String) : Equation {
-            override fun toString(): String {
-                return "E: 2 * ${crux.value()} - ${start.value()}"
-            }
+    private class Bitset(val bits: LongArray) {
+        fun set(offset: Int, bit: Boolean) {
+            val index = offset / 64
+            val word = bits[index]
+            val mask = 1L shl (offset % 64)
+            bits[index] = if (bit) word or mask else word and mask.inv()
         }
 
-        fun getPosOrNull(locations: Map<String, Coord>): Coord? {
-            return when (this) {
-                is Offset -> locations[id]?.plus(offset)
-                is Between -> locations[a]?.plusOrNull(locations[c])?.div(2)
-                is Extend -> locations[crux]
-                    ?.times(2)
-                    ?.minusOrNull(locations[start])
-            }
-        }
-        fun asString(locations: Map<String, Coord>) = when (this) {
-            is Offset -> {
-                "O: $id - ${offset.unaryMinus()}"
-            }
-            is Between -> "Between"
-            is Extend -> {
-                val bree = locations[crux]?.let { (it * 2).toString() } ?: "2 * $crux"
-                val offset = locations[start]?.let { it.toString() } ?: start
-                "E: $bree - $offset"
-            }
+        fun union(other: Bitset): Bitset {
+            val unionBits = LongArray(16) { i -> bits[i] or other.bits[i] }
+            return Bitset(unionBits)
         }
 
-        companion object {
-            val ids = mutableMapOf<String, Int>()
-            val coords = mutableMapOf<Coord, String>()
-            val locations = mutableMapOf<Int, Coord>()
-            private fun Coord.plusOrNull(other: Coord?): Coord? = other?.plus(this)
-            private fun Coord.minusOrNull(other: Coord?): Coord? = other?.let { this - it }
-            private fun String.value(): String = locations[ids.getValue(this)]?.toString() ?: this
-        }
+        fun indicesOfSetBits(): Sequence<Int> = bits
+            .asSequence()
+            .withIndex()
+            .flatMap { [wordIndex, word] ->
+                generateSequence(word) { it ushr 1 }
+                    .takeWhile { it != 0L }
+                    .withIndex()
+                    .filter { [_, word] -> word and 1L == 1L }
+                    .map { [col] -> wordIndex * 64 + col }
+            }
     }
+
+    private val p1: String
+    private val p2: String
+
+    private val t = 0
+    private val u = 1
+    private val shovel = 2
+    private val x = 3
 
     init {
-        val equations = mutableMapOf<String, MutableList<Equation>>()
+        val indices = (sequenceOf("t", "u", "SHOVEL", "X") +
+                input
+                    .splitToSequence(' ', '\n')
+                    .filter { it != "SHOVEL" && it != "X" }
+                    .filter { it.all { c -> c.isUpperCase() }}
+                    .distinct()
+            ).withIndex()
+            .associate { [v, k] -> k to v }
 
-        for (line in input.lines()) {
-            val s = line.split(' ', ',')
-            val stringId = s[0]
-            if (s.size == 5) {
-                if ()
-                Equation.locations[stringId] = Coord(s[3].toInt(), s[4].toInt())
-            } else if (s[2] == "between") {
-                val a = s[3]
-                val c = s[5]
+        val width = indices.size
+        val height = input.lines().count()
 
-                val between = Equation.Between(a, c)
-                equations.getOrPut(stringId) { mutableListOf() }.add(between)
+        val colsToRows = List(width) { Bitset(LongArray(16)) }
+        val rowsToCols = List(height) { Bitset(LongArray(16)) }
 
-                val extendA = Equation.Extend(c, stringId)
-                equations.getOrPut(a) { mutableListOf() }.add(extendA)
+        val equations = List(height) { IntArray(width) }
 
-                val extendC = Equation.Extend(a, stringId)
-                equations.getOrPut(c) { mutableListOf() }.add(extendC)
-            } else {
-                val offset = Coord(s[2].toInt(), s[3].toInt())
-//                offsets.add(offset)
-                val other = s[5]
-
-                val offsetId = Equation.Offset(offset, other)
-                equations.getOrPut(stringId) { mutableListOf() }.add(offsetId)
-
-                val offsetOther = Equation.Offset(-offset, stringId)
-                equations.getOrPut(other) { mutableListOf() }.add(offsetOther)
+        for ([row, line] in input.lines().withIndex()) {
+            val populate = { col: Int, value: Int ->
+                colsToRows[col].set(row, true)
+                rowsToCols[row].set(col, true)
+                equations[row][col] = value
             }
-        }
-
-        for (overlappingId in Equation.locations.keys.intersect(equations.keys)) {
-            equations.remove(overlappingId)
-        }
-
-        val test: List<Pair<String, List<List<Equation.Offset>>>> = equations
-            .map { [k, e] -> k to e.filterIsInstance<Equation.Offset>() }
-            .filter { [k, e] -> e.size > 1 }
-            .map { [k, offsets] -> k to offsets.getCombinations(2) }
-
-        for ((id, combos) in test) {
-            for ([a, b] in combos) {
-                if (a.offset == b.offset) {
-
+            val tokens = line.split(' ', ',')
+            when (tokens[2]) {
+                "at" -> {
+                    populate(t, tokens[3].toInt())
+                    populate(u, tokens[4].toInt())
+                    populate(indices.getValue(tokens[0]), 1)
+                }
+                "between" -> {
+                    populate(indices.getValue(tokens[3]), -1)
+                    populate(indices.getValue(tokens[5]), -1)
+                    populate(indices.getValue(tokens[0]), 2)
+                }
+                else -> {
+                    populate(t, tokens[2].toInt())
+                    populate(u, tokens[3].toInt())
+                    populate(indices.getValue(tokens[5]), -1)
+                    populate(indices.getValue(tokens[0]), 1)
                 }
             }
         }
 
-        do {
-            var changed = false
-            for (equationId in equations.keys.toList()) {
-                 for (equation in equations[equationId] ?: emptyList<Equation>()) {
-                    equation.getPosOrNull(Equation.locations)?.let { pos ->
-                        Equation.locations[equationId] = pos
-                        equations.remove(equationId)
-                        changed = true
-                        break
-                    }
+        val todo = BooleanArray(height) { true }
+        var shovelRow = height
+        var xRow = height
+
+        for (pivotCol in 2..<width) {
+            val pivotRow = colsToRows[pivotCol]
+                .indicesOfSetBits()
+                .firstOrNull { row -> todo[row] }
+                ?: continue
+            todo[pivotRow] = false
+
+            val pivotCoefficient = equations[pivotRow][pivotCol]
+
+            for (row in colsToRows[pivotCol]
+                .indicesOfSetBits()
+                .filter { todo[it] || it == shovelRow || it == xRow }
+            )
+            {
+                val otherCoefficient = equations[row][pivotCol]
+                val gcd = gcd(pivotCoefficient, otherCoefficient)
+                val otherGcd = otherCoefficient / gcd
+                val pivotGcd = pivotCoefficient / gcd
+
+                for (col in rowsToCols[pivotRow]
+                    .union(rowsToCols[row])
+                    .indicesOfSetBits())
+                {
+                    val adjustedValue = pivotGcd * equations[row][col] - otherGcd * equations[pivotRow][col]
+                    equations[row][col] = adjustedValue
+                    colsToRows[col].set(row, adjustedValue != 0)
+                    rowsToCols[row].set(col, adjustedValue != 0)
                 }
             }
-        } while (changed)
-        println("All done!")
+            when (pivotCol) {
+                shovel -> shovelRow = pivotRow
+                x -> xRow = pivotRow
+            }
+        }
+        val getPos = { row: Int, col: Int ->
+            val equation = equations[row]
+            "${equation[t] / equation[col]},${equation[u] / equation[col]}"
+        }
+
+        p1 = getPos(shovelRow, shovel)
+        p2 = getPos(xRow, x)
     }
 
-    override fun part1(): String = Equation.locations.getValue("SHOVEL").let { (x, y) -> "$x,$y" }
-    override fun part2(): String = Equation.locations.getValue("X").let { (x, y) -> "$x,$y" }
+    override fun part1(): String = p1
+    override fun part2(): String = p2
 }
-// three scenarios:
-// 1. a = b + o, c = b + o => a = c => b = a - o, b = c - o, already handled!
-// 2. a = b + o, a = d + o => b = d
-// 3. a = b + o, a = c + o2 => b = c + o2 - o1, c = b + o1 - o2
-
-// Scenario 3
-// A is +2,+1 from C -> A = C + (2, 1)
-// A is -2,-2 from D -> A = D + (-2, -2)
-// If A is (3, 3), C is (1, 2) and D is (5, 5)
-// C = D + (-2, -2) - (2, 1) -> (1, 2) = (5, 5) + (-4, -3) check
-// D = C + (2, 1) - (-2, -2) -> (5, 5) = (1, 2) + (4, 3) check
-
-// so I want a way to collapse different strings to mean the same thing, once equality is made
 
 fun main() = Day.runDay(Y26D07::class)
 
-@Suppress("unused")
-private val test = listOf("""A is at 10606,13707
-B is +17,-161 from A
-C is -91,+60 from D
-E is at 10379,13888
-G is +0,-0 from H
-SHOVEL is between F and C
-F is at 9960,13817
-D is between E and B
-""")
+//    Class creation: 49ms
+//    Part 1: 13156,13841 (1ms)
+//    Part 2: 18726,13976 (2ms)
+//    Total time: 53ms
