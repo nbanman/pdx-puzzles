@@ -1,7 +1,6 @@
 use std::{
     borrow::BorrowMut,
-    cmp::Reverse,
-    collections::{BinaryHeap, HashSet},
+    collections::HashSet,
 };
 
 use advent::utilities::get_input::get_input;
@@ -9,6 +8,7 @@ use utilities::{
     enums::cardinals::Cardinal,
     structs::stopwatch::{ReportDuration, Stopwatch},
 };
+use utilities::structs::min_heap::MinHeap;
 
 type Input<'a> = &'a str;
 type Output = usize;
@@ -60,10 +60,10 @@ fn get_paths(input: Input) -> (Vec<Option<Path>>, usize) {
         alternate_paths: Vec::new(),
     });
 
-    let mut q: BinaryHeap<Reverse<(usize, State)>> = BinaryHeap::new();
-    q.push(Reverse((0, start_state)));
+    let mut q: MinHeap<(usize, State)> = MinHeap::new();
+    q.push((0, start_state));
 
-    while let Some(Reverse((weight, current))) = q.pop() {
+    while let Some((weight, current)) = q.pop() {
         if maze[current.0 >> 2] == b'#' {
             println!("{:?}", current)
         };
@@ -94,7 +94,7 @@ fn get_paths(input: Input) -> (Vec<Option<Path>>, usize) {
                     path.parent = Some(current.0);
                 }
 
-                q.push(Reverse((alternate_weight, neighbor)));
+                q.push((alternate_weight, neighbor));
             }
             if alternate_weight == existing_weight {
                 paths[neighbor.0]

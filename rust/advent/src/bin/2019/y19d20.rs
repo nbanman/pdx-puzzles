@@ -1,11 +1,10 @@
-use std::cmp::Reverse;
-use std::collections::BinaryHeap;
 use indexmap::IndexMap;
 use advent::utilities::get_input::get_input;
 use itertools::Itertools;
 use lazy_regex::regex;
 use rustc_hash::{FxHashMap, FxHashSet};
 use utilities::structs::{grid::Grid2, stopwatch::{ReportDuration, Stopwatch}};
+use utilities::structs::min_heap::MinHeap;
 
 type Input = (Edges, usize, usize);
 type Output = usize;
@@ -176,12 +175,12 @@ fn find_exit(input: &Input, dimension_warp: bool) -> Output {
     let (edges, start, end) = input;
     let start = (0, State { pos: *start, level: 0 });
     let end = State { pos: *end, level: 0 };
-    let mut q: BinaryHeap<Reverse<(usize, State)>> = BinaryHeap::new();
-    q.push(Reverse(start));
+    let mut q: MinHeap<(usize, State)> = MinHeap::new();
+    q.push(start);
     let mut vertices: FxHashMap<State, usize> = FxHashMap::default();
 
     loop {
-        let Reverse((dist, state)) = q.pop().unwrap();
+        let (dist, state) = q.pop().unwrap();
         if state == end {
             return dist;
         }
@@ -193,7 +192,7 @@ fn find_exit(input: &Input, dimension_warp: bool) -> Output {
                 let existing_dist = *vertices.get(&edge_state).unwrap_or(&usize::MAX);
                 if alternate_dist < existing_dist {
                     vertices.insert(edge_state.clone(), alternate_dist);
-                    q.push(Reverse((alternate_dist, edge_state)));
+                    q.push((alternate_dist, edge_state));
                 }
             }
         }

@@ -1,8 +1,7 @@
-use std::{cmp::Reverse, collections::BinaryHeap};
-
 use advent::utilities::get_input::get_input;
 use itertools::Itertools;
 use utilities::{parsing::get_numbers::ContainsNumbers, structs::{coord::Coord, stopwatch::{ReportDuration, Stopwatch}}};
+use utilities::structs::min_heap::MinHeap;
 
 type Input = Vec<Nanobot>;
 type Output = usize;
@@ -149,17 +148,17 @@ fn part2(nanobots: &Input) -> Output {
     let (min, max) = min.0.into_iter().zip(max.0.into_iter()).max_by_key(|(min, max)| max - min).unwrap();
     let length = 2i64.pow((((max - min) as f32).ln() / 2f32.ln()).ceil() as u32);
     let initial_cube = Cube::new(Pos::origin(), length, nanobots.iter().collect_vec());
-    let mut cubes = BinaryHeap::new();
-    cubes.push(Reverse(initial_cube));   
+    let mut cubes = MinHeap::new();
+    cubes.push(initial_cube);
     let mut current = Cube { pos: Pos::origin(), length: 1, nanobots: Vec::new() };
-    while let Some(Reverse(next)) = cubes.pop() {
+    while let Some(next) = cubes.pop() {
         if current.nanobots.len() >= next.nanobots.len() { continue; }
         let next = next.cubify();
         for cube in next {
             if cube.length == 1 && cube.nanobots.len() > current.nanobots.len() {
                 current = cube.clone();
             }
-            cubes.push(Reverse(cube));
+            cubes.push(cube);
         }
     }
     current.pos.manhattan_distance(Pos::origin())

@@ -1,10 +1,8 @@
 use advent::utilities::get_input::get_input;
 use itertools::Itertools;
 use rustc_hash::{FxHashMap, FxHashSet};
-use std::{
-    cmp::{Ordering, Reverse},
-    collections::BinaryHeap,
-};
+use std::cmp::Ordering;
+use utilities::structs::min_heap::MinHeap;
 use utilities::structs::stopwatch::{ReportDuration, Stopwatch};
 
 type Input = Vec<String>;
@@ -288,13 +286,13 @@ fn parse_input(input: &str) -> Input {
 fn total_energy(strings: Vec<String>) -> Output {
     let start = (0, get_state(strings));
 
-    let mut q: BinaryHeap<Reverse<(usize, State)>> = BinaryHeap::new();
-    q.push(Reverse(start));
+    let mut q: MinHeap<(usize, State)> = MinHeap::new();
+    q.push(start);
 
     let mut weights: FxHashMap<State, usize> = FxHashMap::default();
     let mut visited: FxHashSet<State> = FxHashSet::default();
 
-    while let Some(Reverse((weight, state))) = q.pop() {
+    while let Some((weight, state)) = q.pop() {
         if visited.contains(&state) {
             continue;
         }
@@ -307,11 +305,11 @@ fn total_energy(strings: Vec<String>) -> Output {
             if let Some(current_weight) = weights.get_mut(&edge_state) {
                 if potential_weight < *current_weight {
                     *current_weight = potential_weight;
-                    q.push(Reverse((potential_weight, edge_state)));
+                    q.push((potential_weight, edge_state));
                 }
             } else {
                 weights.insert(edge_state.clone(), potential_weight);
-                q.push(Reverse((potential_weight, edge_state)));
+                q.push((potential_weight, edge_state));
             }
         }
         visited.insert(state);

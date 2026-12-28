@@ -1,8 +1,7 @@
-use std::{cmp::Reverse, collections::BinaryHeap};
-
 use advent::utilities::get_input::get_input;
 use rustc_hash::{FxHashMap, FxHashSet};
 use utilities::structs::{grid::Grid2, stopwatch::{ReportDuration, Stopwatch}};
+use utilities::structs::min_heap::MinHeap;
 
 type Input = FxHashMap<char, Vec<(usize, char)>>;
 type Output = usize;
@@ -64,10 +63,10 @@ where F: Fn(char) -> bool,
     let start = State { c: '0', visited: 1 };
     let mut weights = FxHashMap::default();
     weights.insert(start, 0);
-    let mut q = BinaryHeap::new();
-    q.push(Reverse((0, start)));
+    let mut q = MinHeap::new();
+    q.push((0, start));
     let mut visited = FxHashSet::default();
-    while let Some(Reverse((cur_weight, cur))) = q.pop() {
+    while let Some((cur_weight, cur)) = q.pop() {
         if !visited.insert(cur) { continue; }
         if cur.visited == 255 && end_condition(cur.c) {
             return cur_weight;
@@ -79,7 +78,7 @@ where F: Fn(char) -> bool,
             let known_weight = *weights.get(&edge_state).unwrap_or(&usize::MAX);
             if alternate_weight < known_weight {
                 weights.insert(edge_state, alternate_weight);
-                q.push(Reverse((alternate_weight, State { c: edge_c, visited: edge_visited })));
+                q.push((alternate_weight, State { c: edge_c, visited: edge_visited }));
             }
         }
     }

@@ -1,5 +1,3 @@
-use std::{cmp::Reverse, collections::BinaryHeap};
-
 use advent::utilities::get_input::get_input;
 use itertools::Itertools;
 use rustc_hash::FxHashMap;
@@ -9,6 +7,7 @@ use utilities::{
         stopwatch::{ReportDuration, Stopwatch}, store::Store,
     }
 };
+use utilities::structs::min_heap::MinHeap;
 
 type Input = Cavern;
 type Output = usize;
@@ -157,10 +156,10 @@ fn part2(cavern: &mut Input) -> Output {
         edge_info: EdgeInfo { cost: 0, parent: None },
     };
 
-    let mut open = BinaryHeap::new();
-    open.push(Reverse(start));
+    let mut open = MinHeap::new();
+    open.push(start);
     let mut closed: Store<(Pos, Tool), EdgeInfo<usize>> = Store::new();
-    while let Some(Reverse(State { pos, tool, f, edge_info })) = open.pop() {
+    while let Some(State { pos, tool, f, edge_info }) = open.pop() {
         let st = (pos, tool);
         if closed.contains(&st) { continue; }
         let id = closed.assign(st, edge_info);
@@ -190,7 +189,7 @@ fn part2(cavern: &mut Input) -> Output {
                 }
             });
         for neighbor in neighbors {
-            open.push(Reverse(neighbor));
+            open.push(neighbor);
         }
     }
     unreachable!()

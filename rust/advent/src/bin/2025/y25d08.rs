@@ -1,7 +1,3 @@
-#![feature(binary_heap_drain_sorted)]
-
-use std::cmp::Reverse;
-use std::collections::BinaryHeap;
 use advent::utilities::get_input::get_input;
 use itertools::Itertools;
 use utilities::{
@@ -12,6 +8,7 @@ use utilities::{
         union_find::UnionFind,
     },
 };
+use utilities::structs::min_heap::MinHeap;
 
 const MAX_CONNECTIONS: usize = 1_000;
 
@@ -57,12 +54,12 @@ fn parse_input(input: &str) -> Input {
         .collect()
 }
 
-fn connections(junction_boxes: &Input) -> BinaryHeap<Reverse<(usize, usize, usize)>> {
+fn connections(junction_boxes: &Input) -> MinHeap<(usize, usize, usize)> {
     junction_boxes
         .iter()
         .enumerate()
         .tuple_combinations()
-        .map(|((a_idx, a), (b_idx, b))| Reverse((a.dist(b), a_idx, b_idx)))
+        .map(|((a_idx, a), (b_idx, b))| (a.dist(b), a_idx, b_idx))
         .collect()
 }
 
@@ -71,7 +68,7 @@ fn part1(junction_boxes: &Input, max_connections: usize) -> Output {
 
     let mut connects = connections(junction_boxes);
     for _ in 0..max_connections {
-        let Reverse((_, a, b)) = connects.pop().unwrap();
+        let (_, a, b) = connects.pop().unwrap();
         lights.union(a, b);
     }
 
@@ -87,7 +84,7 @@ fn part1(junction_boxes: &Input, max_connections: usize) -> Output {
 fn part2(junction_boxes: &Input) -> Output {
     let mut lights = UnionFind::new(junction_boxes.len());
     let mut connects = connections(junction_boxes);
-    while let Some(Reverse((_, a, b))) = connects.pop() {
+    while let Some((_, a, b)) = connects.pop() {
         lights.union(a, b);
         let root_len = *lights
             .size
@@ -100,11 +97,6 @@ fn part2(junction_boxes: &Input) -> Output {
     }
     unreachable!()
 }
-
-// Input parsed (59μs)
-// 1. 181584 (5.434ms)
-// 2. 8465902405 (6.289ms)
-// Total: 11.789ms
 
 #[cfg(test)]
 mod tests {
@@ -152,3 +144,8 @@ mod tests {
         assert_eq!(25272, part2(&input));
     }
 }
+
+// Input parsed (61μs)
+// 1. 181584 (8.263ms)
+// 2. 8465902405 (11.040ms)
+// Total: 19.370ms
