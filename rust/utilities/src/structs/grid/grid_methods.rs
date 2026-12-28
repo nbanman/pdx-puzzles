@@ -241,7 +241,11 @@ impl<T> Grid<T, 2> {
         Some(dirs.filter_map(move |dir| self.single_adjacent(pos, dir)))
     }
 
-    fn single_adjacent(&self, pos: Coord2U, dir: Intercardinal) -> Option<GridAdjacent<'_, T>> {
+    pub fn single_adjacent<I>(&self, index: I, dir: Intercardinal) -> Option<GridAdjacent<'_, T>> 
+    where   
+        I: GridIndex<2>,
+    {
+        let pos = index.as_coord(self)?;
         let pos = pos.move_intercardinal(dir, 1)?;
         let value = self.get(pos)?;
         let index = pos.as_usize(self)?;
