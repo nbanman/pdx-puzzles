@@ -18,6 +18,17 @@ impl From<&str> for Intercardinal {
     }
 }
 
+impl From<Cardinal> for Intercardinal {
+    fn from(value: Cardinal) -> Self {
+        match value {
+            Cardinal::North => Self::North,
+            Cardinal::East => Self::East,
+            Cardinal::South => Self::South,
+            Cardinal::West => Self::West,
+        }
+    }
+}
+
 impl Intercardinal {
     pub fn new(direction: &str) -> Option<Self> {
         match direction.to_ascii_uppercase().as_str() {
