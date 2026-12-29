@@ -1,8 +1,10 @@
+use rayon::iter::ParallelIterator;
 use advent::utilities::get_input::get_input;
 use rustc_hash::FxHashSet;
 use utilities::enums::cardinals::Cardinal;
 use utilities::structs::min_heap::MinHeap;
 use std::collections::{VecDeque};
+use rayon::iter::IntoParallelRefIterator;
 use utilities::structs::str_grid::StrGrid;
 use utilities::structs::{grid::Grid2, stopwatch::{ReportDuration, Stopwatch}};
 
@@ -13,7 +15,7 @@ type Region = (Vec<usize>, Grid2<Option<usize>>);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Vertex {
-    robots: Vec<usize>,
+    robots: u128,
     h: usize,
     w: usize,
     f: usize,
@@ -79,35 +81,35 @@ fn parse_input(input: &str) -> Input {
         .collect()
 }
 
-fn solve<F>(input: &Input, f: F) -> Output 
-where F: Fn(&Region) -> Output,
-{
-    input.iter().map(f).product()
-}
-
 fn part1(input: &Input) -> Output {
-    solve(input, |(starts, costs)| {
-        starts.iter()
-            .map(|&start| costs[start].unwrap())
-            .sum::<Output>()
-    })
+    input.iter()
+        .map(|(starts, costs)| {
+            starts.iter()
+                .map(|&start| costs[start].unwrap())
+                .sum::<Output>()
+        })
+        .product()
 }
 
 fn part2(input: &Input) -> Output {
-    solve(input, a_star)
+    input.par_iter().map(|region| a_star(region)).product()
 }
 
 fn a_star(region: &Region) -> Output {
     let (robots, costs) = region;
 
+    let bits = (usize::BITS - costs.len().leading_zeros()) as usize;
+    let num_robots = robots.len();
+    let robots = pack_robots(robots.iter().copied(), bits);
+
     // checks costs to goal of each robot and selects the furthest cost
-    let get_h = |robots: &Vec<usize>| {
-        robots.iter().map(|&robot| costs[robot].unwrap()).max().unwrap()
+    let get_h = |robots: u128| {
+        unpack_robots(robots, num_robots, bits).map(|robot| costs[robot].unwrap()).max().unwrap()
     };
 
-    let move_robots = |robots: &Vec<usize>, dir: Cardinal| {
-        robots.iter()
-            .map(|&robot| {
+    let move_robots = |robots: u128, dir: Cardinal| {
+        unpack_robots(robots, num_robots, bits)
+            .map(|robot| {
                 costs.single_adjacent(robot, dir.into())
                     .map(|adj| {
                         if adj.value.is_some() {
@@ -118,19 +120,22 @@ fn a_star(region: &Region) -> Output {
                     })
                     .unwrap_or(robot)
             })
-            .collect::<Vec<usize>>()
+            .enumerate()
+            .fold(0, |acc, (place, robot)| {
+                acc + ((robot as u128) << (bits * place))
+            })
     };
     let mut todo: MinHeap<Vertex> = MinHeap::new();
     let mut closed = FxHashSet::default();
     let h = get_h(robots);
-    todo.push(Vertex { robots: robots.clone(), h, w: 0, f: h });
+    todo.push(Vertex { robots, h, w: 0, f: h });
     closed.insert(robots.clone());
     while let Some(Vertex { robots, h, w, f }) = todo.pop() {
         if h == 0 { return f; }
-        for moved in Cardinal::entries().map(|dir| move_robots(&robots, dir.into())) {
+        for moved in Cardinal::entries().map(|dir| move_robots(robots, dir.into())) {
             if closed.contains(&moved) { continue; }
             closed.insert(moved.clone());
-            let h = get_h(&moved);
+            let h = get_h(moved);
             let adj = Vertex {
                 robots: moved,
                 h,
@@ -143,6 +148,17 @@ fn a_star(region: &Region) -> Output {
     unreachable!()
 }
 
+fn pack_robots(robots: impl Iterator<Item = usize>, bits: usize) -> u128 {
+    robots.enumerate().fold(0, |acc, (place, robot)| {
+        acc + ((robot as u128) << (bits * place))
+    })
+}
+
+fn unpack_robots(robots: u128, num_robots: usize, bits: usize) -> impl Iterator<Item = usize> {
+    (0..num_robots).map(move |place| {
+        ((robots >> (bits * place)) & ((1 << bits) - 1)) as usize
+    })
+}
 #[cfg(test)]
 mod tests {
     use std::sync::LazyLock;
@@ -196,7 +212,7 @@ mod tests {
     }
 }
 
-// Input parsed (184μs)
-// 1. 56958648320 (6μs)
-// 2. 1061886400 (351.625ms)
-// Total: 351.826ms
+// Input parsed (130μs)
+// 1. 56958648320 (7μs)
+// 2. 1061886400 (121.998ms)
+// Total: 122.146ms
